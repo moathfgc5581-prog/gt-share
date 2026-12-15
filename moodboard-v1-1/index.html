@@ -462,6 +462,7 @@ function furnPick(cats,cnt,list){
 function layoutFurniture(list,ovf){
   const cats=FURN.filter(g=>list[g].length);const m=cats.length;
   FURN.forEach(g=>GROUPS[g].ids.forEach(id=>{if(!SLOTS[id].manual)SLOTS[id].hidden=true;}));
+  if(!m){LAY.tiles=[];return;}
   const cnt={};cats.forEach(g=>cnt[g]=Math.min(list[g].length,4));
   for(let it=0;it<20;it++){                        // لو في قسم صوره صارت صغيرة كتير: بننقل الزايدة لصفحة تابعة
     const t=furnPick(cats,cnt,list)||splitR(FA,m,"h");let worst=null,wa=1e12;
@@ -498,6 +499,8 @@ function syncAdaptive(){
   for(const g in GROUPS){const G=GROUPS[g];used[g]=G.ids.filter(id=>S.slots[id]&&S.slots[id].img&&!SLOTS[id].manual);
     if(used[g].some(id=>S.slots[id].src))userPg[G.page]=true;}
   for(const g in GROUPS){const G=GROUPS[g];list[g]=userPg[G.page]?used[g].filter(id=>S.slots[id].src):used[g];}
+  FURN.forEach(g=>{const u=used[g].filter(id=>S.slots[id].src);list[g]=S.furnOff[g]?[]:(u.length?u:used[g]);});   // قسم فيه صورك: صورك بس. قسم بدون صور: الصورة التجريبية. قسم مطفي: مخفي
+  const furnEngine=FURN.some(g=>S.furnOff[g]||used[g].some(id=>S.slots[id].src));
   const ovf=[];LAY.tiles=LEGACY_TILES;
   // الكوشة
   if(userPg[1]){
@@ -507,7 +510,7 @@ function syncAdaptive(){
     if(ids.length>n)pushOvf(ovf,"stage","stage",1,ids.slice(n));
   }else GROUPS.stage.ids.forEach(id=>{const q=SLOTS[id];if(q.manual)return;if(q.g0)Object.assign(q,q.g0,{hidden:false});else{q.page=1;q.hidden=true;}});
   // الأثاث
-  if(userPg[3])layoutFurniture(list,ovf);
+  if(furnEngine)layoutFurniture(list,ovf);
   else FURN.forEach(g=>GROUPS[g].ids.forEach(id=>{const q=SLOTS[id];if(q.manual)return;if(q.g0)Object.assign(q,q.g0,{hidden:false});else{q.page=3;q.hidden=true;}}));
   // السنتر بيس (حتى الصورة الافتراضية بتتوزّع بنفس المحرك: نفس شكل النسخة القديمة)
   GROUPS.cp.ids.forEach(id=>{if(!SLOTS[id].manual)SLOTS[id].hidden=true;});
@@ -606,7 +609,7 @@ const FIELDS=[
 for(const i of [1,2,3]){FIELDS.push({k:"ex"+i+"Eye",page:7+i,l:"السطر الصغير فوق العنوان"},{k:"ex"+i+"Title",page:7+i,l:"العنوان"},{k:"ex"+i+"Cap",page:7+i,l:"الوصف (اختياري)",m:1});for(const k of PKG_FIELDS){FIELDS.push({k:"ex"+i+k,page:7+i,l:k,hidden:true,pkg:true});}}
 
 /* ---------- الحالة ---------- */
-const S={adaptive:true,free:{},fsel:null,frameMode:false,freeMode:false,mode:"simple",preset:"ivory",page:0,active:null,theme:{},sw:[],text:{},slots:{},extra:[{on:false,layout:"one",type:"photos"},{on:false,layout:"one",type:"photos"},{on:false,layout:"one",type:"photos"}],fixedPg:{5:{on:true,img:null,name:null,src:null},6:{on:true,img:null,name:null,src:null},7:{on:true,img:null,name:null,src:null}}};
+const S={adaptive:true,furnOff:{},free:{},fsel:null,frameMode:false,freeMode:false,mode:"simple",preset:"ivory",page:0,active:null,theme:{},sw:[],text:{},slots:{},extra:[{on:false,layout:"one",type:"photos"},{on:false,layout:"one",type:"photos"},{on:false,layout:"one",type:"photos"}],fixedPg:{5:{on:true,img:null,name:null,src:null},6:{on:true,img:null,name:null,src:null},7:{on:true,img:null,name:null,src:null}}};
 const IM={}; // صور ثابتة
 function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src;});}
 
@@ -991,7 +994,7 @@ function drawPage(c,p,preview){
   }
 }
 const view=document.getElementById("view"),vc=view.getContext("2d");
-function stateSig(){const ss={};for(const k in S.slots){const st=S.slots[k];if(!st||!st.img)continue;ss[k]={n:st.name,z:st.zoom,fx:st.fx,fy:st.fy,c:!!st.cut,l:st.src?st.src.length:0};}const fr={};for(const pg in S.free){fr[pg]=S.free[pg].map(r=>({x:r.x,y:r.y,w:r.w,h:r.h,l:r.src?r.src.length:0}));}const bx={};for(const k in SLOTS){if(SLOTS[k].manual)bx[k]={x:SLOTS[k].x,y:SLOTS[k].y,w:SLOTS[k].w,h:SLOTS[k].h};}const fp={};for(const k in S.fixedPg){const v=S.fixedPg[k];fp[k]={on:v.on,tint:v.tint,n:v.name||null,l:v.src?v.src.length:0};}return JSON.stringify({t:S.text,th:S.theme,sw:S.sw,p:S.preset,m:S.mode,ad:!!S.adaptive,x:S.extra,f:fp,s:ss,fr,bx,fname:$("#fname").value});}
+function stateSig(){const ss={};for(const k in S.slots){const st=S.slots[k];if(!st||!st.img)continue;ss[k]={n:st.name,z:st.zoom,fx:st.fx,fy:st.fy,c:!!st.cut,l:st.src?st.src.length:0};}const fr={};for(const pg in S.free){fr[pg]=S.free[pg].map(r=>({x:r.x,y:r.y,w:r.w,h:r.h,l:r.src?r.src.length:0}));}const bx={};for(const k in SLOTS){if(SLOTS[k].manual)bx[k]={x:SLOTS[k].x,y:SLOTS[k].y,w:SLOTS[k].w,h:SLOTS[k].h};}const fp={};for(const k in S.fixedPg){const v=S.fixedPg[k];fp[k]={on:v.on,tint:v.tint,n:v.name||null,l:v.src?v.src.length:0};}return JSON.stringify({t:S.text,th:S.theme,sw:S.sw,p:S.preset,m:S.mode,ad:!!S.adaptive,fo:S.furnOff,x:S.extra,f:fp,s:ss,fr,bx,fname:$("#fname").value});}
 let lastSig=null;let autosavedSig=null;
 function draw(){syncAdaptive();const sg=stateSig();if(lastSig!==null&&sg!==lastSig)markDirty();lastSig=sg;autoFname();drawPage(vc,S.page,true);updateBadges();}
 
@@ -1126,7 +1129,9 @@ function showRecentClients(){
 }
 function renderPanel(){
   syncAdaptive();renderPages();
-  const p=S.page,ids=Object.keys(SLOTS).filter(k=>SLOTS[k].page===p&&!SLOTS[k].hidden);
+  const p=S.page;let ids=Object.keys(SLOTS).filter(k=>SLOTS[k].page===p&&!SLOTS[k].hidden);
+  if(p===3&&S.adaptive){ids=[];FURN.forEach(g=>{const G=GROUPS[g];ids.push(G.ids[0]);G.ids.slice(1).forEach(id=>{if(S.slots[id]&&S.slots[id].img&&!SLOTS[id].hidden)ids.push(id);});});}   // كل أقسام الأثاث ظاهرة بالقائمة حتى لو مطفية
+
   const exn=PAGES[p].extra,ex=exn?S.extra[exn-1]:null;
   const exHtml=ex?`<div class="xtra"><label><input type="checkbox" data-xon="${exn}" ${ex.on?"checked":""}><span>أضف هالصفحة للـPDF (بتنحط بعد صفحة السنتر بيس وقبل البرفيوم)</span></label><div class="row" style="margin-top:8px"><button class="btn ${ex.layout==="one"?"":"alt"}" data-xlay="${exn}|one">صورة كبيرة وحدة</button><button class="btn ${ex.layout==="two"?"":"alt"}" data-xlay="${exn}|two">صورتين جنب بعض</button></div><div style="margin-top:8px"><label style="font-size:13px">نوع الصفحة</label><select data-xtype="${exn}" style="margin-right:8px;padding:4px;border-radius:6px;border:1px solid #d9cfbf;font:inherit;font-size:13px">${["photos","floral","table","package"].map(t=>`<option value="${t}" ${(ex.type||"photos")===t?"selected":""}>${TYPE_LABELS[t]}</option>`).join("")}</select></div></div>`:"";
   const pkgFields = ["pkgIncluded","pkgSteps"];
@@ -1136,6 +1141,7 @@ function renderPanel(){
     const st=S.slots[id];
     const isStock = st&&st.img&&!st.src;
     return `<div class="slot ${S.active===id?"active":""}" data-id="${escAttr(id)}">
+      ${(p===3&&S.adaptive&&SLOTS[id].grp&&GROUPS[SLOTS[id].grp].ids[0]===id)?`<label class="furnOn" style="display:flex;gap:6px;align-items:center;font-size:13px;margin-bottom:6px;color:#6b5a3e"><input type="checkbox" data-foff="${SLOTS[id].grp}" ${S.furnOff[SLOTS[id].grp]?"":"checked"}> اعرض هالقسم بالصفحة</label>`:""}
       <div class="row"><b>${escAttr(SLOTS[id].label)}</b>${isStock?`<span class="badge q-ok">صورة تجريبية</span>`:""}<span data-badge="${escAttr(id)}"></span></div>
       <div class="row" style="margin-top:8px">
         <label class="btn alt" for="f_${id}">رفع صورة</label><input type="file" accept="image/*" id="f_${id}" data-id="${id}">
@@ -1164,6 +1170,7 @@ function renderPanel(){
   document.querySelectorAll("[data-xlay]").forEach(b=>b.onclick=()=>{const [n,l]=b.dataset.xlay.split("|");S.extra[+n-1].layout=l;applyExtraLayout(+n);S.active=null;markDirty();renderPanel();draw();});
   document.querySelectorAll("[data-xtype]").forEach(sel=>sel.onchange=()=>{const n=+sel.dataset.xtype;const oldType=S.extra[n-1].type||"photos";const newType=sel.value;if(oldType===newType)return;S.extra[n-1].type=newType;if(newType==="package"){if(isPkgDefault(n)){for(const k of PKG_FIELDS)S.text["ex"+n+k]="";}}else if(isExtraTextsDefault(n)){const d=TYPE_DEFAULTS[newType];S.text["ex"+n+"Eye"]=d.Eye;S.text["ex"+n+"Title"]=d.Title;S.text["ex"+n+"Cap"]=d.Cap;}markDirty();renderPanel();draw();});
   document.querySelectorAll("[data-lib]").forEach(b=>b.onclick=()=>openLib(b.dataset.lib));
+  document.querySelectorAll("[data-foff]").forEach(el=>el.onchange=()=>{if(exportRunning)return;const g=el.dataset.foff;if(el.checked)delete S.furnOff[g];else S.furnOff[g]=true;S.adaptive=true;S.active=null;markDirty();renderPanel();draw();});
   document.querySelectorAll("[data-ga]").forEach(i=>i.onchange=()=>{const fs=[...i.files];i.value="";addToGroup(i.dataset.ga,fs);});
   document.querySelectorAll("[data-clear]").forEach(b=>b.onclick=()=>{delete S.slots[b.dataset.clear];S.cleared=S.cleared||{};S.cleared[b.dataset.clear]=true;autoBox(b.dataset.clear);markDirty();renderPanel();draw();});
   document.querySelectorAll("[data-fit]").forEach(b=>b.onclick=()=>{const st=S.slots[b.dataset.fit];if(st){st.zoom=fitZoom(b.dataset.fit);st.fx=.5;st.fy=.5;markDirty();renderPanel();draw();}});
@@ -1304,7 +1311,7 @@ function pickLib(it){
   fr.onload=()=>{const i=new Image();i.onload=()=>{
     if(ep!==clientEpoch){if(slotEl)slotEl.classList.remove("loading");return;}
     setImg(libSlot,i,it.name);const st=S.slots[libSlot];st.src=fr.result;st.cut=true;
-    st.zoom=Math.max(minZoom(libSlot),fitZoom(libSlot)*0.88);st.fx=.5;st.fy=.5;
+    st.zoom=(S.adaptive&&SLOTS[libSlot].grp)?1:Math.max(minZoom(libSlot),fitZoom(libSlot)*0.88);st.fx=.5;st.fy=.5;
     if(slotEl)slotEl.classList.remove("loading");
     $("#libModal").classList.remove("on");markDirty();renderPanel();draw();};i.onerror=()=>{if(ep!==clientEpoch){if(slotEl)slotEl.classList.remove("loading");return;}if(slotEl)slotEl.classList.remove("loading");};i.src=fr.result;};
   fr.onerror=()=>{if(slotEl)slotEl.classList.remove("loading");};
@@ -1385,7 +1392,7 @@ async function applyProjectData(d){
   }}
   const newFree={};if(d.free){for(const pg in d.free){newFree[pg]=[];for(const r of d.free[pg]){try{const im=await loadImg(r.src);newFree[pg].push({...r,img:im});}catch(e){console.warn('Skipped free image',e);skippedImgs++;}}}}
   for(const k of [5,6,7]){const o=d.fixedPg&&d.fixedPg[k];if(o&&o.src){try{const i=await loadImg(o.src);newFixedPg[k].img=i;newFixedPg[k].name=o.name;newFixedPg[k].src=o.src;}catch(e){console.warn('Skipped fixedPg '+k,e);skippedImgs++;}}}
-  S.adaptive=d.adaptive===true;S.preset=presetId;S.theme=newTheme;S.sw=newSw;S.text=newText;S.extra=newExtra;S.fixedPg=newFixedPg;S.slots=newSlots;S.free=newFree;
+  S.adaptive=d.adaptive===true;S.furnOff=(d.furnOff&&typeof d.furnOff==='object')?Object.fromEntries(Object.entries(d.furnOff).filter(([k,v])=>FURN.includes(k)&&v===true)):{};S.preset=presetId;S.theme=newTheme;S.sw=newSw;S.text=newText;S.extra=newExtra;S.fixedPg=newFixedPg;S.slots=newSlots;S.free=newFree;
   S.fsel=null;S.freeMode=false;S.frameMode=false;view.style.touchAction="";
   for(const k in SLOTS)SLOTS[k].manual=false;
   for(const i of [1,2,3])applyExtraLayout(i);
@@ -1432,7 +1439,7 @@ async function idbSetAuto(dbName,key,val){return new Promise((res,rej)=>{const r
 async function idbGetAuto(dbName,key){return new Promise((res,rej)=>{const r=indexedDB.open(dbName,1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{const t=r.result.transaction('kv');const q=t.objectStore('kv').get(key);q.onsuccess=()=>{r.result.close();res(q.result);};q.onerror=()=>{r.result.close();rej(q.error);};};r.onerror=()=>rej(r.error);});}
 async function idbDelAuto(dbName,key){return new Promise((res,rej)=>{const r=indexedDB.open(dbName,1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{const t=r.result.transaction('kv','readwrite');t.objectStore('kv').delete(key);t.oncomplete=()=>{r.result.close();res();};t.onerror=()=>{r.result.close();rej(t.error);};};r.onerror=()=>rej(r.error);});}
 function updateAutoSaveStatus(){const el=document.getElementById('autoSaveStatus');if(!el)return;if(lastAutoSaveTime){const t=lastAutoSaveTime;const h=String(t.getHours()).padStart(2,'0');const m=String(t.getMinutes()).padStart(2,'0');el.textContent='تم الحفظ تلقائياً '+h+':'+m;}else{el.textContent='';}}
-function serializeProject(){const slots={};for(const k in S.slots){const st=S.slots[k];if(!st||!st.img)continue;slots[k]={name:st.name,zoom:st.zoom,fx:st.fx,fy:st.fy,cut:!!st.cut,src:st.src||null};}if(S.cleared){for(const k in S.cleared){if(S.cleared[k])slots[k]={cleared:true};}}const data={app:'gt-moodboard',v:1,mode:S.mode,adaptive:!!S.adaptive,preset:S.preset,theme:S.theme,sw:S.sw,text:S.text,slots,extra:S.extra,fname:$('#fname').value,fnameTouched:fnameTouched,free:Object.fromEntries(Object.entries(S.free).map(([pg,l])=>[pg,l.map(({img,...r})=>r)])),boxes:Object.fromEntries(Object.entries(SLOTS).filter(([k,q])=>q.manual).map(([k,q])=>[k,{x:q.x,y:q.y,w:q.w,h:q.h}])),fixedPg:Object.fromEntries(Object.entries(S.fixedPg).map(([k,v])=>[k,{on:v.on,tint:v.tint,src:v.src||null,name:v.name||null}])),pid:S.pid,savedAt:Date.now()};return data;}
+function serializeProject(){const slots={};for(const k in S.slots){const st=S.slots[k];if(!st||!st.img)continue;slots[k]={name:st.name,zoom:st.zoom,fx:st.fx,fy:st.fy,cut:!!st.cut,src:st.src||null};}if(S.cleared){for(const k in S.cleared){if(S.cleared[k])slots[k]={cleared:true};}}const data={app:'gt-moodboard',v:1,mode:S.mode,adaptive:!!S.adaptive,furnOff:S.furnOff,preset:S.preset,theme:S.theme,sw:S.sw,text:S.text,slots,extra:S.extra,fname:$('#fname').value,fnameTouched:fnameTouched,free:Object.fromEntries(Object.entries(S.free).map(([pg,l])=>[pg,l.map(({img,...r})=>r)])),boxes:Object.fromEntries(Object.entries(SLOTS).filter(([k,q])=>q.manual).map(([k,q])=>[k,{x:q.x,y:q.y,w:q.w,h:q.h}])),fixedPg:Object.fromEntries(Object.entries(S.fixedPg).map(([k,v])=>[k,{on:v.on,tint:v.tint,src:v.src||null,name:v.name||null}])),pid:S.pid,savedAt:Date.now()};return data;}
 function isProjectEmpty(data){if(!data)return true;if(data.slots&&Object.values(data.slots).some(v=>v&&v.src))return false;if(data.free&&Object.values(data.free).some(a=>a&&a.length>0))return false;if(data.fixedPg&&Object.values(data.fixedPg).some(v=>v.src))return false;const defText={...BASE_TEXT,...(PRESETS.find(p=>p.id===data.preset)||{}).text||{}};for(const k in data.text){if((data.text[k]||'')!==(defText[k]||''))return false;}return true;}
 function newPid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 document.getElementById("saveProj").onclick=()=>{if(saveLock||exportRunning)return;saveLock=true;setTimeout(()=>{saveLock=false;},800);saveProject();lastSig=stateSig();autosavedSig=lastSig;clearDirty();};
@@ -1448,7 +1455,7 @@ document.getElementById("newClient").onclick=async()=>{if(newLock||exportRunning
   S.fsel=null;
   S.extra=[{on:false,layout:"one",type:"photos"},{on:false,layout:"one",type:"photos"},{on:false,layout:"one",type:"photos"}];
   S.fixedPg={5:{on:true,img:null,name:null,src:null,tint:false},6:{on:true,img:null,name:null,src:null,tint:false},7:{on:true,img:null,name:null,src:null,tint:false}};
-  S.cleared={};S.adaptive=true;
+  S.cleared={};S.adaptive=true;S.furnOff={};
   for(const k in SLOTS){
     const q=SLOTS[k];
     q.manual=false;
