@@ -1945,21 +1945,24 @@ function siPlan(){
   return {assign,conflicts:{},asks,unused,alt,extraItems};
 }
 /* مين رح يتطبق فعلياً: [{slot,item}] */
+function siCover(){const c=SI.items.find(i=>i.id===SI.cover);return(c&&!SI.excl[c.id]&&c.state!=="skip")?c:null;}   // الغلاف ما بيستعمل صورة المستخدم استبعدها
 function siTargets(){
-  const p=siPlan(),t=[],skipped=[];
+  const p=siPlan(),t=[],skipped=[],left=[];
   const okId=(id,rep)=>{if(!rep&&siManual(id))return false;if(S.slots[id]!==SI.startRef[id]&&siManual(id))return false;return true;};
   for(const g in p.assign){
     const ids=GROUPS[g]?GROUPS[g].ids:[g],rep=!!SI.replace[g];
     const free=ids.filter(id=>okId(id,rep));
-    p.assign[g].forEach((item,i)=>{if(i<free.length)t.push({slot:free[i],item});else skipped.push(g);});
+    p.assign[g].forEach((item,i)=>{if(i<free.length)t.push({slot:free[i],item});else{skipped.push(g);left.push(item);}});
   }
-  const cv=SI.items.find(i=>i.id===SI.cover);if(cv){if(okId("cover",!!SI.replace.cover))t.push({slot:"cover",item:cv});else skipped.push("cover");}
+  const cv=siCover();if(cv){if(okId("cover",!!SI.replace.cover))t.push({slot:"cover",item:cv});else skipped.push("cover");}
   const extras=[];
   if(SI.extraOn){
     const free=[1,2,3].filter(i=>!S.extra[i-1].on);let k=0;
     for(const pg of free){const a=p.extraItems[k++],b=p.extraItems[k++];if(!a)break;extras.push({pg,a,b:b||null});}
+    left.push(...p.extraItems.slice(k));
   }
-  return {t,skipped,extras,plan:p};
+  if([1,2,3].every(i=>S.extra[i-1].on)&&!SI.extraOn)left.push(...p.extraItems);
+  return {t,skipped,extras,left,plan:p};
 }
 
 /* ---- التطبيق دفعة وحدة + تراجع ---- */
@@ -1993,7 +1996,7 @@ async function siApply(){
   const n=tg.t.length+tg.extras.reduce((a,e)=>a+(e.b?2:1),0);
   siClose(true);
   if(typeof renderPanel==="function")renderPanel();draw();markDirty();
-  const msg="تم توزيع "+n+" صورة"+(tg.skipped.length?" (تخطّيت "+tg.skipped.length+" خانة فيها صورك)":"");
+  const msg="تم توزيع "+n+" صورة"+(tg.skipped.length?" (تخطّيت "+tg.skipped.length+" خانة فيها صورك)":"")+(tg.left.length?" — "+tg.left.length+" صورة ما لقيت لها مكان وبقيت برا":"");
   showToast(msg,"تراجع",()=>{if(ep!==clientEpoch){showToast("تغيّر العميل، ما فيني أتراجع.");return;}siRestore(prev);renderPanel();draw();markDirty();},30000);
   SI.lastApplied={n,ep};
 }
@@ -2026,14 +2029,14 @@ function siRender(){
     h+=`<div class="siDrop" id="siDrop">اسحب الصور هون أو <button class="btn alt" id="siPickBtn">اختار صور</button><input type="file" id="siFile" accept="image/*" multiple hidden></div>`;
     if(SI.items.length){h+='<div class="siGrid">'+SI.items.map(it=>`<div class="siCard">${`<img src="${it.thumb}" alt="">`}<div class="siNm" title="${siEsc(it.name)}">${siEsc(it.name)}</div><button class="siDel" data-del="${it.id}" title="حذف">✕</button></div>`).join("")+'</div>';}
     if(SI.badFiles)h+=`<div class="note">${SI.badFiles} ملف ما انفتح (مثلاً HEIC)، تخطّيته.</div>`;
-    h+=`<div class="note">سيتم إرسال نسخ مصغرة من الصور إلى مزود الذكاء الاصطناعي لتحليلها (بدون أسماء العملاء أو الأسعار أو أي بيانات). الصور الأصلية بتبقى عندك.</div>`;
+    h+=`<div class="note">سيتم إرسال نسخ مصغرة من الصور إلى مزود الذكاء الاصطناعي لتحليلها (بدون أسماء العملاء أو الأسعار أو أي بيانات). الصور الأصلية ما بتطلع من جهازك وبتبقى عندك. بس نسخ مصغرة منها بتنرسل للمزود لما تستعمل الاستيراد الذكي.</div>`;
     h+=`<div class="siFt"><button class="btn gold siBig" id="siGo" ${SI.items.length?"":"disabled"}>تحليل وتوزيع الصور (${SI.items.length})</button><button class="btn alt" id="siCancel">إلغاء</button></div>`;
   }else if(SI.step==="analyzing"){
     const pc=SI.total?Math.round(SI.progress/SI.total*100):0;
     h+=`<div class="siProg"><div>عم أحلّل الصور… ${SI.progress} من ${SI.total}</div><div class="siBar"><i style="width:${pc}%"></i></div></div><div class="siFt"><button class="btn alt" id="siCancel">إلغاء</button></div>`;
   }else{
-    const p=siPlan(),tg=siTargets(),ready=Object.keys(p.assign).length+(SI.cover?1:0),nAsk=p.asks.length+Object.keys(p.conflicts).length;
-    h+=`<div class="siSum">تم تحليل ${SI.items.length} صورة: <b>${Object.keys(p.assign).length}</b> جاهزة للتوزيع، <b class="${nAsk?"siWarn":""}">${nAsk}</b> بحاجة لقرارك، <b>${p.unused.length+p.alt.length}</b> غير مستخدمة.${SI.stats?` <span class="siMeta">(${(SI.stats.ms/1000).toFixed(1)} ث)</span>`:""}</div>`;
+    const p=siPlan(),tg=siTargets(),readyIds=new Set([...tg.t.map(x=>x.item.id),...tg.extras.flatMap(e=>e.b?[e.a.id,e.b.id]:[e.a.id])]),ready=readyIds.size,unList=[...new Set([...p.unused,...p.alt,...tg.left])],nAsk=p.asks.length+Object.keys(p.conflicts).length;
+    h+=`<div class="siSum">تم تحليل ${SI.items.length} صورة: <b>${ready}</b> صورة جاهزة للتوزيع، <b class="${nAsk?"siWarn":""}">${nAsk}</b> بحاجة لقرارك، <b>${unList.length}</b> غير مستخدمة.${SI.stats?` <span class="siMeta">(${(SI.stats.ms/1000).toFixed(1)} ث)</span>`:""}</div>`;
     if(SI.aiErr)h+=`<div class="siErr">${SI_ERR[SI.aiErr]||"ما قدرت أحلّل بعض الصور."} وزّع الصور بإيدك من هون، ما بتحتاج ترفعها مرة تانية.</div>`;
     if(nAsk){
       h+='<h3 class="siH">بحاجة لقرارك</h3>';
@@ -2048,8 +2051,8 @@ function siRender(){
       }
     }
     h+='<h3 class="siH">التوزيع المقترح</h3><div class="siRows">';
-    const cv=SI.items.find(i=>i.id===SI.cover);
-    h+=`<div class="siRow"><div class="siRn">${SI_SHORT.cover}${siManual("cover")?` <label class="siRp"><input type="checkbox" data-rep="cover" ${SI.replace.cover?"checked":""}> استبدل صورتي</label>`:""}</div><div class="siStrip">${SI.items.filter(i=>i.state!=="skip").map(i=>`<img src="${i.thumb}" class="${i.id===SI.cover?"on":""}" data-cover="${i.id}" alt="">`).join("")}<span class="siNone ${SI.cover?"":"on"}" data-cover="">بدون تغيير</span></div></div>`;
+    const cv=siCover();
+    h+=`<div class="siRow"><div class="siRn">${SI_SHORT.cover}${siManual("cover")?` <label class="siRp"><input type="checkbox" data-rep="cover" ${SI.replace.cover?"checked":""}> استبدل صورتي</label>`:""}</div><div class="siStrip">${SI.items.filter(i=>i.state!=="skip"&&!SI.excl[i.id]).map(i=>`<img src="${i.thumb}" class="${cv&&i.id===cv.id?"on":""}" data-cover="${i.id}" alt="">`).join("")}<span class="siNone ${cv?"":"on"}" data-cover="">بدون تغيير</span></div></div>`;
     for(const g of ["stage","palette","bride","sofa","chair","rect","coffee","cp"]){const arr=p.assign[g];if(!arr||!arr.length)continue;
       const has=(GROUPS[g]?GROUPS[g].ids:[g]).some(siManual);
       h+=`<div class="siRow siMulti" style="flex-wrap:wrap"><div class="siRn" style="width:100%">${SI_GSHORT[g]}${arr.length>1?` <span class="siTag">${arr.length} صور بتنعرض كلها</span>`:""}${cv&&arr.includes(cv)?' <span class="siTag">الغلاف كمان</span>':""}${has?` <label class="siRp"><input type="checkbox" data-rep="${g}" ${SI.replace[g]?"checked":""}> بدّل صوري (وإلا بتنضاف جنبها)</label>`:""}</div><div class="siGrid">${arr.map(it=>`<div class="siCard"><img src="${it.thumb}" alt=""><div class="siNm">${siEsc(it.name)}</div><select data-move="${it.id}">${siOptions(it.slot)}</select><button class="siDel" data-excl="${it.id}" title="ما بدي هاي الصورة">✕</button></div>`).join("")}</div></div>`;}
@@ -2058,8 +2061,8 @@ function siRender(){
       const free=[1,2,3].filter(i=>!S.extra[i-1].on).length;
       h+=`<label class="siExtra"><input type="checkbox" id="siExtraOn" ${SI.extraOn?"checked":""} ${free?"":"disabled"}> فعّل صفحة إضافية وحط فيها ${p.extraItems.length} صورة (مدخل/ممر/ديكور) ${free?"":"— ما في صفحات إضافية فاضية"}<span class="siThumbs">${p.extraItems.map(i=>`<img src="${i.thumb}" alt="">`).join("")}</span></label>`;
     }
-    const un=p.unused.concat(p.alt);
-    if(un.length){h+='<h3 class="siH">صور غير مستخدمة (بتبقى هون لحد ما تخلص)</h3><div class="siGrid">'+un.map(it=>`<div class="siCard"><img src="${it.thumb}" alt=""><div class="siNm">${siEsc(it.name)}</div><select data-move="${it.id}">${siOptions("")}</select></div>`).join("")+'</div>';}
+    const un=unList;
+    if(un.length){h+='<h3 class="siH">صور غير مستخدمة (بتبقى هون لحد ما تخلص)</h3><div class="siGrid">'+un.map(it=>`<div class="siCard"><img src="${it.thumb}" alt=""><div class="siNm">${siEsc(it.name)}${tg.left.includes(it)?' <span class="siTag">ما لقيت لها مكان</span>':""}</div><select data-move="${it.id}">${siOptions("")}</select></div>`).join("")+'</div>';}
     h+=`<input type="file" id="siFile" accept="image/*" multiple hidden><div class="siFt"><button class="btn gold siBig" id="siOk" ${ready||p.extraItems.length&&SI.extraOn?"":"disabled"}>اعتماد وتوزيع الصور</button><button class="btn alt" id="siMore">إضافة صور أخرى</button><button class="btn alt" id="siCancel">إلغاء</button></div>`;
   }
   box.innerHTML=h;siBind();
