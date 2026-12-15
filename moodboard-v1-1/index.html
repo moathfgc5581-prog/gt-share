@@ -1795,6 +1795,7 @@ $("#gen").onclick=async()=>{
 /* ===== استيراد وتوزيع الصور الذكي (Smart Image Import) ===== */
 /* الوسيط السحابي (Cloudflare Worker): بيُستعمل بس لما الصفحة مفتوحة من GT Share (github.io). النسخة المحلية بتضل على الوسيط المحلي. */
 const SI_CLOUD="https://gt-moodboard-ai.moathfgc5581.workers.dev";
+const SI_TOKEN_REQUIRED=false; /* الرمز ملغي بقرار المالك (15 ديسمبر 2026). لو رجعنا الرمز: true + AUTH_MODE بالـWorker */
 const SI_IS_CLOUD=!!SI_CLOUD&&/github\.io$/.test(location.hostname);
 const SI={url:SI_IS_CLOUD?SI_CLOUD:"http://127.0.0.1:8765",items:[],n:0,step:"pick",cover:null,win:{},replace:{},extraOn:false,
   epoch:0,startRef:{},cancelled:false,ctl:[],aiErr:null,progress:0,total:0,lastApplied:null,stats:null,excl:{}};
@@ -1838,7 +1839,7 @@ async function siAddFiles(files){
 async function siFetch(path,opt,ms){
   const ctl=new AbortController();SI.ctl.push(ctl);const t=setTimeout(()=>ctl.abort(),ms);
   const o=Object.assign({signal:ctl.signal},opt||{});
-  if(SI_IS_CLOUD){let tk=null;try{tk=localStorage.getItem("gtAiToken");}catch(e){}
+  if(SI_IS_CLOUD&&SI_TOKEN_REQUIRED){let tk=null;try{tk=localStorage.getItem("gtAiToken");}catch(e){}
     if(!tk){tk=(prompt("اكتب رمز الدخول للاستيراد الذكي (بتحصل عليه من المسؤول):")||"").trim();if(tk){try{localStorage.setItem("gtAiToken",tk);}catch(e){}}}
     if(!tk){clearTimeout(t);SI.ctl=SI.ctl.filter(c=>c!==ctl);return new Response(JSON.stringify({error:"unauthorized"}),{status:401});}
     o.headers=Object.assign({},o.headers||{},{Authorization:"Bearer "+tk});}
