@@ -2062,7 +2062,7 @@ function siRender(){
       h+=`<label class="siExtra"><input type="checkbox" id="siExtraOn" ${SI.extraOn?"checked":""} ${free?"":"disabled"}> فعّل صفحة إضافية وحط فيها ${p.extraItems.length} صورة (مدخل/ممر/ديكور) ${free?"":"— ما في صفحات إضافية فاضية"}<span class="siThumbs">${p.extraItems.map(i=>`<img src="${i.thumb}" alt="">`).join("")}</span></label>`;
     }
     const un=unList;
-    if(un.length){h+='<h3 class="siH">صور غير مستخدمة (بتبقى هون لحد ما تخلص)</h3><div class="siGrid">'+un.map(it=>`<div class="siCard"><img src="${it.thumb}" alt=""><div class="siNm">${siEsc(it.name)}${tg.left.includes(it)?' <span class="siTag">ما لقيت لها مكان</span>':""}</div><select data-move="${it.id}">${siOptions("")}</select></div>`).join("")+'</div>';}
+    if(un.length){h+='<h3 class="siH">صور غير مستخدمة (بتبقى هون لحد ما تخلص)</h3><div class="siGrid">'+un.map(it=>`<div class="siCard"><img src="${it.thumb}" alt=""><div class="siNm">${siEsc(it.name)}</div>${tg.left.includes(it)?'<div class="siTag" style="display:block;white-space:normal;text-align:center;margin:2px 0">ما لقيت لها مكان</div>':""}<select data-move="${it.id}">${siOptions("")}</select></div>`).join("")+'</div>';}
     h+=`<input type="file" id="siFile" accept="image/*" multiple hidden><div class="siFt"><button class="btn gold siBig" id="siOk" ${ready||p.extraItems.length&&SI.extraOn?"":"disabled"}>اعتماد وتوزيع الصور</button><button class="btn alt" id="siMore">إضافة صور أخرى</button><button class="btn alt" id="siCancel">إلغاء</button></div>`;
   }
   box.innerHTML=h;siBind();
