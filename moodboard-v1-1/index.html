@@ -1793,13 +1793,16 @@ $("#gen").onclick=async()=>{
 })();
 /*SMARTIMPORT*/
 /* ===== استيراد وتوزيع الصور الذكي (Smart Image Import) ===== */
-const SI={url:"http://127.0.0.1:8765",items:[],n:0,step:"pick",cover:null,win:{},replace:{},extraOn:false,
+/* الوسيط السحابي (Cloudflare Worker): بيُستعمل بس لما الصفحة مفتوحة من GT Share (github.io). النسخة المحلية بتضل على الوسيط المحلي. */
+const SI_CLOUD="https://gt-moodboard-ai.moathfgc5581.workers.dev";
+const SI_IS_CLOUD=!!SI_CLOUD&&/github\.io$/.test(location.hostname);
+const SI={url:SI_IS_CLOUD?SI_CLOUD:"http://127.0.0.1:8765",items:[],n:0,step:"pick",cover:null,win:{},replace:{},extraOn:false,
   epoch:0,startRef:{},cancelled:false,ctl:[],aiErr:null,progress:0,total:0,lastApplied:null,stats:null,excl:{}};
 const SI_SURE_MIN=75;
 const SI_SLOT_ORDER=["stageL","stageR","palette","bride","sofa","chair","rect","coffee","cp","extra"];
 const SI_GSHORT={stage:"الكوشة",palette:"الكالر باليت",bride:"كنبة العروس",sofa:"كنب الضيوف",chair:"كراسي الضيوف",rect:"طاولة الضيوف",coffee:"طاولة القهوة",cp:"السنتر بيس"};
 const SI_SHORT={cover:"الغلاف",stageL:"الكوشة (١)",stageR:"الكوشة (٢) / القاعة",palette:"الكالر باليت",bride:"كنبة العروس",sofa:"كنب الضيوف",chair:"كراسي الضيوف",rect:"طاولة الضيوف",coffee:"طاولة القهوة",cp:"السنتر بيس",extra:"صفحة إضافية (مدخل/ممر/ديكور)"};
-const SI_ERR={no_key:"مفتاح الذكاء الاصطناعي مش موجود على هالجهاز.",key_or_quota:"مفتاح الذكاء الاصطناعي مش صالح أو خلص الرصيد.",unavailable:"خدمة الذكاء الاصطناعي مش متوفرة حالياً.",bad_json:"الذكاء الاصطناعي رجّع رد مش مفهوم.",bad_request:"الذكاء الاصطناعي رفض الطلب.",offline:"برنامج التحليل المحلي مش شغّال (شغّل start_smart_import).",stale:"تغيّر العميل أثناء التحليل."};
+const SI_ERR={no_key:"مفتاح الذكاء الاصطناعي مش موجود على هالجهاز.",key_or_quota:"مفتاح الذكاء الاصطناعي مش صالح أو خلص الرصيد.",unavailable:"خدمة الذكاء الاصطناعي مش متوفرة حالياً.",bad_json:"الذكاء الاصطناعي رجّع رد مش مفهوم.",bad_request:"الذكاء الاصطناعي رفض الطلب.",offline:"برنامج التحليل المحلي مش شغّال (شغّل start_smart_import).",stale:"تغيّر العميل أثناء التحليل.",unauthorized:"رمز الدخول غلط أو منتهي. جرّب مرة ثانية وادخل رمز جديد.",rate_limited:"استعملت الخدمة كتير بوقت قصير. استنى دقيقة وجرّب.",origin:"هالصفحة مش مسموح لها تستعمل الخدمة.",offline_cloud:"ما في اتصال بالخدمة السحابية. تأكد من الإنترنت."};
 const siEsc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const siManual=slot=>{const st=S.slots[slot];return !!(st&&st.img&&st.src);};   // صورة حطّها المستخدم بإيده
 
@@ -1834,7 +1837,12 @@ async function siAddFiles(files){
 /* ---- الاتصال بالوسيط المحلي والتحقق من الرد ---- */
 async function siFetch(path,opt,ms){
   const ctl=new AbortController();SI.ctl.push(ctl);const t=setTimeout(()=>ctl.abort(),ms);
-  try{return await fetch(SI.url+path,Object.assign({signal:ctl.signal},opt||{}));}finally{clearTimeout(t);SI.ctl=SI.ctl.filter(c=>c!==ctl);}
+  const o=Object.assign({signal:ctl.signal},opt||{});
+  if(SI_IS_CLOUD){let tk=null;try{tk=localStorage.getItem("gtAiToken");}catch(e){}
+    if(!tk){tk=(prompt("اكتب رمز الدخول للاستيراد الذكي (بتحصل عليه من المسؤول):")||"").trim();if(tk){try{localStorage.setItem("gtAiToken",tk);}catch(e){}}}
+    if(!tk){clearTimeout(t);SI.ctl=SI.ctl.filter(c=>c!==ctl);return new Response(JSON.stringify({error:"unauthorized"}),{status:401});}
+    o.headers=Object.assign({},o.headers||{},{Authorization:"Bearer "+tk});}
+  try{return await fetch(SI.url+path,o);}finally{clearTimeout(t);SI.ctl=SI.ctl.filter(c=>c!==ctl);}
 }
 function siValidate(resp,batch){
   const ids=new Set(batch.map(b=>b.id)),ok=new Set(SI_SLOT_ORDER.concat(["cover"])),out={};
@@ -1855,10 +1863,12 @@ async function siAnalyzeBatch(batch){
     try{
       const r=await siFetch("/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body},80000);
       const j=await r.json();
-      if(j.error){last=j.error;if(j.error==="no_key"||j.error==="key_or_quota"||j.error==="bad_request")break;continue;}
+      if(j.error){last=j.error;if(j.error==="unauthorized"){try{localStorage.removeItem("gtAiToken");}catch(e){}}
+      if(j.error==="no_key"||j.error==="key_or_quota"||j.error==="bad_request"||j.error==="unauthorized"||j.error==="origin")break;
+      if(j.error==="rate_limited"){await new Promise(r=>setTimeout(r,3000));}continue;}
       const v=siValidate(j,batch);if(!v){last="bad_json";continue;}
       return v;
-    }catch(e){last=(e&&e.name==="AbortError"&&SI.cancelled)?"cancel":"offline";if(SI.cancelled)break;}
+    }catch(e){last=(e&&e.name==="AbortError"&&SI.cancelled)?"cancel":(SI_IS_CLOUD?"offline_cloud":"offline");if(SI.cancelled)break;}
   }
   return {err:last||"unavailable"};
 }
