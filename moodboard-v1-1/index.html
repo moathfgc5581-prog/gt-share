@@ -1906,6 +1906,7 @@ function siClassify(it){
   const alts=r.alts.filter(a=>!(stageAlt(r.slot)&&stageAlt(a)));   // الكوشة ١/٢ قابلين للتبديل
   it.slot=r.slot;
   if(!r.slot){it.state=(r.category==="unrelated")?"skip":"ask";return;}
+  if(r.slot==="palette"&&r.category!=="palette"){it.state="ask";return;}   // خانة الكالر باليت بس لصورة النموذج عرّفها كالر باليت؛ غير هيك بنسأل
   const weak=(r.sure===null)?alts.length>0:r.sure<SI_SURE_MIN;     // بديل لحاله ما بيكفي للسؤال؛ بنسأل عند ضعف التأكد أو طلب المراجعة
   it.state=(r.review||weak||r.q<=2)?"ask":"ok";
 }
