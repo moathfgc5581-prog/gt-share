@@ -1394,7 +1394,7 @@ function decode(){
 }
 
 /* ---------- material: same normal on both sides (petals pass light), baked warm light per instance ---------- */
-const U={gain:{value:1},amb:{value:0}};
+const U={gain:{value:1},amb:{value:0}};K.floraU=U;
 function material(leaf){
   const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:leaf?.82:.8,metalness:0,side:THREE.DoubleSide});
   m.onBeforeCompile=sh=>{sh.uniforms.uGain=U.gain;sh.uniforms.uAmb=U.amb;
@@ -1561,7 +1561,7 @@ K.flora={_Q:Q,add,bloom,mound,garland,wall,strand,flush,counts,PAL,MIX,GREEN,put
 
 </script>
 <script>
-/* VENUE: lawn, path, sea, planting, far shore, hotel facade. */
+/* VENUE */
 (function(){'use strict';
 MODULES.venue=function(K,L){
 const {scene,lin,canvasTex,surf,merge,xf,inst,mat4,phone,PI,TAU,V}=K;
@@ -1589,7 +1589,7 @@ const warmU={value:0},WS=72,warmT=canvasTex(512,512,(g,w)=>{g.fillStyle='#000';g
   for(let z=L.runway.z-2.6;z<L.runway.z+3;z+=.6)[-1.45,1.45].forEach(x=>spot(x,z,.85,.22));
   L.ttruss.forEach(([x,z])=>{spot(x*.82,z,9,.2);spot(x*.55,z-4,7,.1);spot(x*.55,z+4,7,.1);});},{data:true});
 warmT.flipY=false;warmT.wrapS=warmT.wrapT=THREE.ClampToEdgeWrapping;
-night.push(n=>{warmU.value=n?.82:0;});
+night.push(n=>{warmU.value=n?.82:0;});K.warmU=warmU;
 /* let tables, chairs, carpet and stage receive the same painted warm light (modules that run after venue) */
 K.warmLit=(m,k)=>{const prev=m.onBeforeCompile,key0=m.customProgramCacheKey();m.onBeforeCompile=sh=>{prev.call(m,sh);
   sh.uniforms.wlT={value:warmT};sh.uniforms.wlK=warmU;sh.uniforms.wlS={value:k===undefined?1:k};
@@ -1932,7 +1932,7 @@ old.push(board(-29,448,235,56,2048,488,(g,W,H,isN)=>{const base=H-22,c=isN?['#4e
  let lx=0,lz=0;K.venueUpdate=c=>{o.visible=K.isNight()&&c.position.y<24;const {x,z}=c.position;if(Math.hypot(x-lx,z-lz)<.5)return;lx=x;lz=z;src.forEach((q,i)=>o.setMatrixAt(i,aim(q,x,z)));o.instanceMatrix.needsUpdate=true;};}
 {const gl=[[6.5,30],[9.3,24],[4.6,34]].map(([a,y])=>{const p=polar(a,446);return [p[0],y,p[1]];});const o=K.glow(gl,16,.8,null,0xffe8c8);o.material.fog=false;}
 
-/* ---------- hotel facade ---------- */
+/* hotel facade */
 {function faceTex(isE,seed){K.reseed(seed);return canvasTex(1024,1024,(g,W,H)=>{const fl=11,fh=H/fl;
    g.fillStyle=isE?'#000':'#3c5670';g.fillRect(0,0,W,H);
    for(let j=0;j<fl;j++){const low=j>=fl-2;for(let i=0;i<40;i++){const x=i*W/40,y=j*fh;
@@ -3080,13 +3080,10 @@ L.ttruss.forEach((t,side)=>{
     const c=T.p(a,H+.3,.14);halos.push([c.x,c.y,c.z]);
   });
   [-.93,-.36,.36,.93].forEach((a,i)=>{
-    const from=T.p(a,H-.5,.02), to=V(...AIM[side][i]), d=to.clone().sub(from).normalize();
+    const from=T.p(a,H-.5,.02), to=V(...AIM[side][i]);
     T.g('metal',box(.2,.07,.18),a,H-.27,0);
     T.g('metal',box(.03,.24,.08),a-.13,H-.42,0);T.g('metal',box(.03,.24,.08),a+.13,H-.42,0);
-    const q=new THREE.Quaternion().setFromUnitVectors(UP,d),m=new THREE.Matrix4().compose(from,q,V(1,1,1));
-    const body=cyl(.11,.095,.28,14);body.applyMatrix4(m);put('metal',body);
-    const lens=new THREE.CircleGeometry(.07,14);lens.rotateX(-PI/2);lens.translate(0,.142,0);lens.applyMatrix4(m);put('lens',lens);
-    const lp=from.clone().addScaledVector(d,.17);glows.push([lp.x,lp.y,lp.z]);
+    (K.heads=K.heads||[]).push({from,to,side,i});   /* moving heads: drawn and aimed by mod/show.js */
   });
 });
 
@@ -3146,9 +3143,111 @@ const gl=cyl(1,1,1,phone?12:24,true);
 const gm=inst(gl,K.glassMat(.06,.55,'#d8d2c8'),glassG,null,false,false);gm.renderOrder=4;
 const rim=new THREE.TorusGeometry(1,.035,4,phone?12:24);rim.rotateX(PI/2);
 inst(rim,K.glassMat(.35,.5,'#efe6d6'),rimG,null,false,false).renderOrder=4;
-K.glow(glows,.17,.7);K.glow(halos,1.05,.5);K.pools(pools,.6);
+K.glow(glows,.17,.7);K.halos=K.glow(halos,1.05,.5);K.pools(pools,.6);
 };
 })();
+
+</script>
+<script>
+/* SHOW: lighting programs played by the two T-trusses only (white and warm white, no colours).
+   makeShow is called by app.js with the scene lights; numbers below are the only place where program looks are set. */
+window.makeShow=function({hemi,key,st,wash,warm}){
+const {scene,renderer,V,phone,glowTex}=K,L=LAYOUT,UP=V(0,1,0),heads=K.heads||[],PI=Math.PI;
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x);},mix=(a,b,t)=>a+(b-a)*t;
+
+/* ---------- moving heads and their beams ---------- */
+const N=heads.length,body=new THREE.InstancedMesh(new THREE.CylinderGeometry(.11,.095,.28,14),new THREE.MeshStandardMaterial({color:K.lin('#17171a'),roughness:.38,metalness:.75,envMap:K.envMap}),N);
+const lg=new THREE.CircleGeometry(.075,14);lg.rotateX(-PI/2);lg.translate(0,.143,0);
+const lens=new THREE.InstancedMesh(lg,new THREE.MeshBasicMaterial({color:0xfff0d2,toneMapped:false}),N);
+body.frustumCulled=lens.frustumCulled=false;scene.add(body,lens);
+const lensGlow=K.glow(heads.map(h=>[h.from.x,h.from.y,h.from.z]),.42,.75);
+const cone=new THREE.CylinderGeometry(1,.0001,1,phone?20:36,1,true);cone.translate(0,.5,0);
+const beams=heads.map(()=>{const m=new THREE.Mesh(cone,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
+  uniforms:{I:{value:0},c:{value:new THREE.Color(1,.93,.82)}},
+  vertexShader:'varying vec3 n,w;varying float t;void main(){t=position.y;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=mat3(modelMatrix)*vec3(normal.x,0.,normal.z);gl_Position=projectionMatrix*viewMatrix*p;}',
+  fragmentShader:'uniform float I;uniform vec3 c;varying vec3 n,w;varying float t;void main(){float e=abs(dot(normalize(n),normalize(cameraPosition-w)));float a=I*e*e*mix(1.,.34,sqrt(t))*(1.-smoothstep(.86,1.,t));gl_FragColor=vec4(c*a,1.);}'}));
+  m.frustumCulled=false;m.renderOrder=6;m.visible=false;scene.add(m);return m;});
+/* where each beam lands */
+const pc=document.createElement('canvas');pc.width=pc.height=128;{const g=pc.getContext('2d'),q=g.createRadialGradient(64,64,0,64,64,64);q.addColorStop(0,'rgba(255,240,214,1)');q.addColorStop(.55,'rgba(255,236,206,.72)');q.addColorStop(.8,'rgba(255,230,196,.22)');q.addColorStop(1,'rgba(255,230,196,0)');g.fillStyle=q;g.fillRect(0,0,128,128);}
+const pt=new THREE.CanvasTexture(pc),pg=new THREE.PlaneGeometry(2,2);pg.rotateX(-PI/2);
+const spots=heads.map(()=>{const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({map:pt,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false}));m.renderOrder=3;m.visible=false;scene.add(m);return m;});
+
+/* ---------- the bride's walk: guest entrance, lit path, dance floor, runway, stage ---------- */
+const walk=new THREE.CatmullRomCurve3([[3.4,20.6],[.6,20.3],[-1.9,19.2],[-2.35,17.4],[-1.9,14.9],[-1,12.3],[.4,8.7],[1.4,5.8],[1.6,3.6],[.7,1.6],[0,0],[0,-3],[0,-6],[0,-9.4]].map(p=>V(p[0],0,p[1])),false,'centripetal');
+walk.arcLengthDivisions=300;
+const floorY=(x,z)=>Math.abs(z-L.stage.z)<L.stage.d/2&&Math.abs(x)<L.stage.w/2?L.stage.h:(Math.abs(x)<1.22&&z<-3&&z>-9.1)||(Math.abs(x)<3&&Math.abs(z)<3)?.1:0;
+const WALK=27,LOOP=35;
+
+/* look: ex exposure, wm painted warm light, am moon and sky, fl flowers, st stage light, wi/wa truss wash strength and cone, bl blinder glow */
+const LOOK={
+ dinner:  {ex:1.5, wm:.82,am:1,  fl:.21,st:.3, wi:1,  wa:1.05,bl:.5},
+ entrance:{ex:1.32,wm:.42,am:.5, fl:.17,st:.35,wi:3.6,wa:.085,bl:.12},
+ first:   {ex:1.28,wm:.44,am:.5, fl:.17,st:.3, wi:3.4,wa:.15, bl:.1},
+ dance:   {ex:1.36,wm:.5, am:.6, fl:.19,st:.45,wi:1.8,wa:.17, bl:.2}};
+const cur=Object.assign({},LOOK.dinner),keys=Object.keys(cur);
+const aim=heads.map(h=>h.to.clone()),want=heads.map(h=>h.to.clone()),pw=heads.map(()=>0),wp=heads.map(()=>0),rad=heads.map(()=>.6);
+const wAim=[V(-5,0,1),V(5,0,1)],wWant=[V(-5,0,1),V(5,0,1)];
+let id='dinner',t0=0,now0=0,settle=0,offset=0;
+const a=V(0,0,0),b=V(0,0,0),q=new THREE.Quaternion(),m4=new THREE.Matrix4(),one=V(1,1,1),d=V(0,0,0);
+
+function plan(t,T){            /* fills want, wp, rad, wWant; may change the look T for this moment */
+  if(id==='dinner'){heads.forEach((h,i)=>{want[i].copy(h.to);wp[i]=0;rad[i]=.6;});wWant[0].set(-5,0,1);wWant[1].set(5,0,1);return;}
+  if(id==='entrance'){
+    const u=t%LOOP,k=clamp(u/WALK,0,1),done=ss(WALK-2.5,WALK+1.2,u),out=ss(LOOP-1.4,LOOP-.1,u),inn=ss(0,1.2,u);
+    walk.getPointAt(k,a);walk.getPointAt(Math.min(1,k+.052),b);a.y=floorY(a.x,a.z);b.y=floorY(b.x,b.z);
+    wWant[0].copy(a);wWant[1].copy(a);
+    heads.forEach((h,i)=>{const s=h.side?1:-1;
+      if(h.i===1){want[i].copy(a);rad[i]=.85;wp[i]=1;}                                   /* one from each side stays on her */
+      else if(h.i===2){want[i].set(b.x+s*.55*(1-done),b.y,b.z);rad[i]=.5;wp[i]=.6;}       /* two cross just ahead and open the way */
+      else{want[i].set(s*(h.i?1.5:2.9),h.i?2:1.3,L.stage.z-.6);rad[i]=.8;wp[i]=.16+.6*done;} /* the rest wait on the kosha and rise as she arrives */
+      wp[i]*=inn*(1-out);});
+    T.st=mix(.35,1.15,done*(1-out));T.fl=mix(.17,.27,done*(1-out));T.wm=mix(.42,.6,done*(1-out));T.wi=3*inn*(1-out);T.wa=mix(.085,.13,done);
+    hit([WALK+1.4,WALK+2.3],u,T,.9);return;}
+  if(id==='first'){
+    const br=.82+.18*Math.sin(t*.9);
+    heads.forEach((h,i)=>{const g=t*.16+i*PI/4,r=h.i===1||h.i===2?.35:2.1;want[i].set(Math.cos(g)*r,.1,Math.sin(g)*r);rad[i]=h.i===1||h.i===2?1:.5;wp[i]=(h.i===1||h.i===2?1:.8)*br;});
+    wWant[0].set(0,.1,0);wWant[1].set(0,.1,0);T.wi*=br;return;}
+  heads.forEach((h,i)=>{const s=h.side?1:-1,f=t*1.05+h.i*.75+(h.side?PI:0);          /* dance: the two sides answer each other */
+    want[i].set(Math.sin(f)*4.2-s*.6,.05,Math.cos(f*.72+h.i)*3.6+.3);rad[i]=.55;wp[i]=.95+.45*Math.sin(t*3.35-h.i*1.1+(h.side?PI:0));});
+  wWant[0].set(Math.sin(t*.8)*2.2,.1,Math.cos(t*.62)*1.8);wWant[1].set(-Math.sin(t*.8)*2.2,.1,-Math.cos(t*.62)*1.8);
+  hit([.2],t%3.75,T,.8);
+}
+function hit(times,u,T,g){let v=0;times.forEach(x=>{if(u>=x)v=Math.max(v,Math.min(1,(u-x)/.09)*Math.exp(-(u-x)*2.6));});T.bl+=1.1*v*g;T.wm+=.4*v*g;T.am+=.5*v*g;}
+
+const T={};
+function step(t,dt){
+  keys.forEach(k=>T[k]=LOOK[id][k]);plan(t,T);
+  const f=1-Math.exp(-dt*3.2),fa=id==='dinner'?f:1-Math.exp(-dt*7);
+  keys.forEach(k=>cur[k]=mix(cur[k],T[k],k==='bl'||(k!=='wa'&&settle>1.6)?1-Math.exp(-dt*(settle>1.6?14:4)):f));
+  heads.forEach((h,i)=>{aim[i].lerp(want[i],fa);pw[i]=mix(pw[i],wp[i],1-Math.exp(-dt*5));});
+  wAim.forEach((w,i)=>w.lerp(wWant[i],fa));settle+=dt;apply();
+}
+function apply(){
+  const n=K.isNight();
+  heads.forEach((h,i)=>{
+    d.copy(aim[i]).sub(h.from);const len=d.length();d.divideScalar(len);q.setFromUnitVectors(UP,d);
+    m4.compose(h.from,q,one);body.setMatrixAt(i,m4);lens.setMatrixAt(i,m4);
+    const on=n&&pw[i]>.01,bm=beams[i],sp=spots[i];bm.visible=on;sp.visible=on&&aim[i].y<.6;
+    if(on){bm.position.copy(h.from).addScaledVector(d,.14);bm.quaternion.copy(q);bm.scale.set(rad[i],len,rad[i]);bm.material.uniforms.I.value=(id==='entrance'?.26:.15)*pw[i];
+      if(sp.visible){const hz=Math.hypot(d.x,d.z);sp.position.set(aim[i].x,floorY(aim[i].x,aim[i].z)+.035+i*.002,aim[i].z);sp.rotation.y=Math.atan2(d.x,d.z);sp.scale.set(rad[i]*1.1,1,rad[i]*Math.min(2.1,1.1/Math.max(.2,Math.sqrt(1-hz*hz))*.5+.6));sp.material.opacity=(id==='entrance'?.16:.09)*pw[i];}}
+  });
+  body.instanceMatrix.needsUpdate=lens.instanceMatrix.needsUpdate=true;
+  if(!n)return;
+  renderer.toneMappingExposure=cur.ex;hemi.intensity=.27*cur.am;key.intensity=.42*cur.am;
+  if(K.warmU)K.warmU.value=cur.wm;if(K.floraU)K.floraU.gain.value=cur.fl;
+  warm.forEach(l=>{if(l!==st&&!wash.includes(l))l.intensity=l.userData.i*(.35+.65*Math.min(1,cur.wm/.82));});
+  st.intensity=cur.st;wash.forEach((l,i)=>{l.intensity=cur.wi;l.angle=cur.wa;l.penumbra=id==='dinner'?1:.55;l.target.position.copy(wAim[i]);l.target.updateMatrixWorld();});
+  if(K.halos){K.halos.material.opacity=Math.min(1,cur.bl);K.halos.material.size=1.05+1.5*Math.max(0,cur.bl-.5);}
+}
+let prev=0;
+const S={
+ id:()=>id,active:()=>K.isNight()&&(id!=='dinner'||settle<4),
+ set(n,now){id=n;t0=-1;settle=0;offset=0;if(now){Object.assign(cur,LOOK[n]);keys.forEach(k=>T[k]=LOOK[n][k]);plan(0,T);heads.forEach((h,i)=>{aim[i].copy(want[i]);pw[i]=n==='dinner'?0:wp[i];});wAim.forEach((w,i)=>w.copy(wWant[i]));if(n==='dinner')settle=9;apply();}},
+ update(now){if(!S.active()){prev=0;return;}if(t0<0){t0=now;prev=now;}const dt=prev?Math.min(.1,(now-prev)/1000):.016;prev=now;offset+=dt;step(offset,dt);},
+ seek(t){for(let u=Math.max(0,t-4);u<=t;u+=.04)step(u,.04);offset=t;}};
+S.set('dinner',true);K.onNight(()=>apply());
+return S;
+};
 
 </script>
 <script>
@@ -3173,6 +3272,8 @@ el('style',null,document.head,`
 .ui button.on{background:linear-gradient(#e8ca80,#c29a45);color:#1a1420;font-weight:700}
 .ui button:focus-visible{outline:2px solid #f6e3b4}
 #tog{pointer-events:auto;display:flex;gap:4px;padding:3px;border-radius:24px}#tog button{min-height:34px;font-size:13px}
+#progs{pointer-events:auto;display:none;gap:4px;padding:5px;border-radius:28px;max-width:calc(100% - 16px);box-sizing:border-box;overflow-x:auto;scrollbar-width:none}#dock.lit #progs{display:flex}
+@media (max-width:600px){#progs button{padding:0 10px;font-size:13px}#tog button{padding:0 11px}}
 #foot{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#f0d79a;background:rgba(12,14,28,.82);border-radius:10px;padding:2px 10px}
 #menu{right:10px;bottom:max(10px,env(safe-area-inset-bottom));border-radius:22px;display:none}
 @media (min-width:900px){#tog{position:fixed;right:14px;top:14px}}
@@ -3218,7 +3319,8 @@ const pl=(col,i,dist,x,y,z)=>{const l=new THREE.PointLight(col,i,dist,1.6);l.pos
 const st=new THREE.SpotLight(0xffdcae,1.2,34,.56,.75,1);st.position.set(0,6.2,1.5);st.target.position.set(0,.8,L.stage.z);st.userData.i=.3;scene.add(st,st.target);warm.push(st);
 pl(0xffcf94,.25,14,0,4.6,0);
 /* warm wash from the two black trusses, plus the soft glow of the family canopies */
-[-1,1].forEach(k=>{const l=new THREE.SpotLight(0xffd2a0,1,48,1.05,1,1.2);l.position.set(k*18.3,4.3,3.5);l.target.position.set(k*5,0,1);l.userData.i=1.0;scene.add(l,l.target);warm.push(l);});
+const wash=[];
+[-1,1].forEach(k=>{const l=new THREE.SpotLight(0xffd2a0,1,48,1.05,1,1.2);wash.push(l);l.position.set(k*18.3,4.3,3.5);l.target.position.set(k*5,0,1);l.userData.i=1.0;scene.add(l,l.target);warm.push(l);});
 pl(0xffcf9c,.5,12,-6.6,2.3,-1.3);
 pl(0xffcf9c,.5,12,6.6,2.3,-1.3);
 pl(0xffcf98,.7,14,7,3.8,22.2);
@@ -3231,8 +3333,10 @@ K.onNight(n=>{
   scene.fog.color.set(n?0x3c3440:0xd6dce0);renderer.toneMappingExposure=n?1.5:1.42;
 });
 
+let show=null;   /* lighting programs, made in start() once the trusses exist */
+
 /* ---------- camera ---------- */
-let ctl,raf=0,tween=null,labelsOn=false,ready=false;
+let shown=0;let ctl,raf=0,tween=null,labelsOn=false,ready=false;
 const labels=[];
 const maxRatio=Math.min(window.devicePixelRatio||1,phone?1.5:2);let ratio=maxRatio,last=0,slow=0;
 /* safety net: while moving, if frames stay slow, step down in this order: sharpness, grass, flowers, sharpness again, living water */
@@ -3263,6 +3367,8 @@ function clampCam(){
 }
 function frame(now){
   raf=0;
+  if(show.active()&&phone&&now-shown<30){invalidate();return;}
+  shown=now;show.update(now);
   if(last)pace(now-last);
   last=now;
   if(tween){
@@ -3272,7 +3378,7 @@ function frame(now){
     if(k>=1){tween=null;ctl.enabled=true;ctl.update();clampCam();}
     draw();invalidate();return;
   }
-  const moving=ctl.update();clampCam();draw();if(moving)invalidate();else last=0;
+  const moving=ctl.update();clampCam();draw();if(moving||show.active())invalidate();else last=0;
 }
 function fly(pos,tgt){
   const a=camera.position.clone(),d=a.distanceTo(pos);
@@ -3297,6 +3403,10 @@ const VIEWS=[
  ['Round table',[rt.x-1.9,2.35,rt.z+2.5],[rt.x,.85,rt.z],1.05],
 ];
 if(lt)VIEWS.push(['Long table',[lt.x-2.4,2.6,lt.z+3.1],[lt.x,.85,lt.z],1.05]);
+const SHOWVIEW={dinner:VIEWS[0],
+ entrance:['',[9,9.5,31],[-.6,.2,3.5],1,[3,13,38],[-.2,0,3.5]],
+ first:['',[4,8.5,22],[0,1.2,-1.5],1,[2,10,29],[0,1.2,-1]],
+ dance:['',[3,8,23],[0,1.7,-1],1,[2,10,29],[0,1.7,-1]]};
 function viewPose(v){const tall=innerWidth<innerHeight,t=V(...(tall&&v[5]||v[2])),p=V(...(tall&&v[4]||v[1]));if(tall&&!v[4])p.sub(t).multiplyScalar(v[3]).add(t);return [p,t];}
 
 /* ---------- labels ---------- */
@@ -3332,6 +3442,13 @@ function makeUI(){
   const btn=(parent,text,fn)=>{const b=el('button',null,parent,text);b.type='button';b.onclick=()=>fn(b);return b;};
   const nb=btn(tog,'Night',b=>{const n=!K.isNight();K.setNight(n);invalidate();});
   K.onNight(n=>{nb.textContent=n?'Day view':'Night view';nb.setAttribute('aria-label','Switch to '+(n?'day':'night'));});
+  const progs=el('div','glass',null);progs.id='progs';dock.insertBefore(progs,tog);
+  const pb={};const pick=(id,go)=>{if(!K.isNight())K.setNight(true);show.set(id);for(const k in pb)pb[k].classList.toggle('on',k===id);
+    if(go){bs.forEach(x=>x.classList.remove('on'));fly(...viewPose(SHOWVIEW[id]));}invalidate();};
+  [['dinner','Dinner'],['entrance','Bridal entrance'],['first','First dance'],['dance','Dancing']].forEach(([id,t])=>pb[id]=btn(progs,t,()=>pick(id,true)));
+  pb.dinner.classList.add('on');
+  const lb=btn(tog,'Lighting',b=>{const o=dock.classList.toggle('lit');b.classList.toggle('on',o);b.setAttribute('aria-expanded',o);});
+  K.onNight(n=>{if(!n&&show.id()!=='dinner'){show.set('dinner',true);for(const k in pb)pb[k].classList.toggle('on',k==='dinner');}});
   btn(tog,'Names',b=>{labelsOn=!labelsOn;b.classList.toggle('on',labelsOn);invalidate();});
   btn(tog,'Hide menu',()=>document.body.classList.add('bare'));
   const menu=el('button','glass',el('div','ui'),'Menu');
@@ -3373,12 +3490,13 @@ function start(){
   Object.assign(ctl,{enableDamping:true,dampingFactor:.09,minDistance:1.6,maxDistance:70,maxPolarAngle:Math.PI*.495,screenSpacePanning:false,rotateSpeed:.7,panSpeed:.8});
   ctl.addEventListener('change',invalidate);
   const [p,t]=viewPose(VIEWS[0]);camera.position.copy(p);ctl.target.copy(t);ctl.update();
-  makeUI();makeLabels();gestures();
+  show=window.makeShow({hemi,key,st,wash,warm});makeUI();makeLabels();gestures();
   K.lateMirror=true;
   const reflect=()=>{renderer.shadowMap.needsUpdate=true;if(K.mirrorShot)K.mirrorShot();};
   K.onNight(reflect);ready=true;draw();
   window.__cam=(x,y,z,a,b,c)=>{tween=null;ctl.enabled=true;fit();camera.position.set(x,y,z);ctl.target.set(a,b,c);ctl.enableDamping=false;ctl.update();ctl.enableDamping=true;draw();};
   window.__info=()=>({tri:renderer.info.render.triangles,calls:renderer.info.render.calls,flora:K.flora.counts()});
+  window.__show=(id,t)=>{show.set(id,true);show.seek(t);draw();};
   window.__view=name=>{const v=VIEWS.find(q=>q[0]===name),[a,b]=viewPose(v);window.__cam(a.x,a.y,a.z,b.x,b.y,b.z);return window.__info();};
   addEventListener('resize',()=>{fit();invalidate();});
   cv.addEventListener('webglcontextrestored',()=>{reflect();renderer.shadowMap.needsUpdate=true;invalidate();});
