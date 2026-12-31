@@ -1076,8 +1076,8 @@ LAYOUT.hotelWalk=[[-200,-62],[1300,-62],[1300,66],[-200,66]].map(p=>LAYOUT.px(..
 LAYOUT.hotelFacade=[[LAYOUT.px(545,-212),LAYOUT.px(1015,-212)],[LAYOUT.px(1015,-160),LAYOUT.px(1530,-160)]];
 LAYOUT.southDir=(()=>{const a=LAYOUT.px(0,0),b=LAYOUT.px(0,20);return [b[0]-a[0],b[1]-a[1]];})(); /* unit vector plan-south: sea + mosque direction; hotel is opposite */
 /* moved by the owner 28 Dec: trusses to the outer sides, entrance group to the mouth of the path */
-
-LAYOUT.tables.forEach(t=>{if(t.type==='rect')t.type='round';});LAYOUT.tables=LAYOUT.tables.filter(t=>t.type==='family').concat([{'id':'R2','type':'round','x':-10.9,'z':-4.2},{'id':'L2','type':'round','x':10.9,'z':-4.2},{'id':'R3','type':'round','x':-15.1,'z':-4.2},{'id':'L3','type':'round','x':15.1,'z':-4.2},{'id':'R5','type':'round','x':-10.9,'z':-0.1},{'id':'L5','type':'round','x':10.9,'z':-0.1},{'id':'R6','type':'round','x':-15.1,'z':-0.1},{'id':'L6','type':'round','x':15.1,'z':-0.1},{'id':'R7','type':'round','x':-6.6,'z':4},{'id':'L7','type':'round','x':6.6,'z':4},{'id':'R8','type':'round','x':-10.9,'z':4},{'id':'L8','type':'round','x':10.9,'z':4},{'id':'R9','type':'round','x':-15.1,'z':4},{'id':'L9','type':'round','x':15.1,'z':4},{'id':'R10','type':'round','x':-6.6,'z':8.1},{'id':'L10','type':'round','x':6.6,'z':8.1},{'id':'R11','type':'round','x':-10.9,'z':8.1},{'id':'L11','type':'round','x':10.9,'z':8.1},{'id':'R12','type':'round','x':-15.1,'z':8.1},{'id':'R13','type':'round','x':-6.6,'z':12.2},{'id':'L13','type':'round','x':6.6,'z':12.2}]); /* option 4: every guest table is round */
+/* seating of plan v4 (31 Dec): chairs per round table and the angle of the first one, in degrees from +z; family tables have no end chairs */
+LAYOUT.tables.forEach(t=>{const nine=['L5','L7','R5','R7'].includes(t.id);if(t.type==='round'){t.chairs=nine?9:8;t.first=nine?30:0;}else t.ends=t.type==='rect';});
 
 </script>
 <script>
@@ -2136,7 +2136,7 @@ tables.forEach((T,ti)=>{
   const seat=(cx,cz,ry,sx,sz)=>{T.chair.push(mat4(cx,0,cz,0,ry,0));T.set.push(mat4(sx,TH+.001,sz,0,ry,0));};
   if(type==='round'){
     clothM.push(mat4(x,0,z,0,(ti%8)*PI/4,0));
-    for(let i=0;i<8;i++){const a=(i+.5)*TAU/8,s=Math.sin(a),c=Math.cos(a);
+    for(let i=0,n=T.t.chairs;i<n;i++){const a=T.t.first*PI/180+i*TAU/n,s=Math.sin(a),c=Math.cos(a);
       seat(x+s*(TR+.28),z+c*(TR+.28),a+PI,x+s*.72,z+c*.72);}
     pools.push([x,0,z,2.7]);
   } else {
@@ -2145,7 +2145,7 @@ tables.forEach((T,ti)=>{
       [-.855,-.285,.285,.855].forEach(dz=>[-1,1].forEach(s=>seat(x+s*(.61+.255),uz+dz,-s*PI/2,x+s*.42,uz+dz)));
       [-.62,-.21,.21,.62].forEach((dz,i)=>holderPos.push([x+((i+ui)%2?.14:-.14),uz+dz,[.11,.08,.095,.125][(i+ui)%4]]));
       pools.push([x,0,uz,2.6]);});
-    [-1,1].forEach(s=>seat(x,z+s*(half+.255),s>0?PI:0,x,z+s*(half-.19)));
+    if(T.t.ends)[-1,1].forEach(s=>seat(x,z+s*(half+.255),s>0?PI:0,x,z+s*(half-.19)));
   }
 });
 const nChairs=tables.reduce((n,T)=>n+T.chair.length,0);
@@ -2315,6 +2315,7 @@ K.pools(tables.filter(T=>T.t.type==='round').map(T=>[T.t.x,TH+.004,T.t.z,.8]),.2
 if(K.warmLit)[[woodMat,.8],[fabMat,.6],[oakMat,.75],[clothMat,.72],[caneMat,.7],[napMat,.45],[chargerMat,.5]].forEach(([m,k])=>K.warmLit(m,k));
 
 const size=new THREE.Box3();{const c=near.c;[c.wood,c.fab,c.cane].forEach(g=>{g.computeBoundingBox();size.union(g.boundingBox);});}
+K.seatCheck=tables.map(T=>({t:T.t,chairs:T.chair.map(m=>m.elements.slice()),sets:T.set.map(m=>m.elements.slice())}));
 K.tablesStats={chairs:nChairs,chairTriFar:far.chairTri,chairTriNear:near.chairTri,setTriFar:far.setTri,setTriNear:phone?null:near.setTri,
   size:[size.max.x-size.min.x,size.max.y-size.min.y,size.max.z-size.min.z].map(v=>+v.toFixed(3)),z:[+size.min.z.toFixed(3),+size.max.z.toFixed(3)],nearKey:()=>key};
 };
@@ -3413,8 +3414,8 @@ function makeLabels(){
   const fr=T.FR,d=L.dj;
   /* most important first: when two labels cannot both fit, the later one waits until the camera is closer */
   [['Stage',0,3.6,sz],['Dance floor 6 x 6 m',0,.35,0],['Entrance',3.67,3.6,19.68],['Cake table (cake by the hotel)',-3.2,2.25,-7.2],
-   ['Family table (18 guests)',fam.x,3.2,fam.z],['Family table (18 guests)',fr.x,3.2,fr.z],['DJ',d.x,1.5,d.z],['Runway 6.10 m',L.runway.x,.6,L.runway.z],
-   ['Round table (8 guests)',T.L7.x,1.7,T.L7.z],...(lt?[['Long table (10 guests)',T.L8.x,1.4,T.L8.z]]:[]),['Crystal chandelier stand',-3.6,2.7,3.6]].forEach(([s,x,y,z])=>{const e=el('div','lab glass',null,s.replace(/(6 x 6 m|\(.*\)|6\.10 m)/,q=>q.length<14?q.replace(/ /g,'\u00a0'):q));labels.push({e,p:V(x,y,z)});});
+   ['Family table (16 guests)',fam.x,3.2,fam.z],['Family table (16 guests)',fr.x,3.2,fr.z],['DJ',d.x,1.5,d.z],['Runway 6.10 m',L.runway.x,.6,L.runway.z],
+   ['Round table (9 guests)',T.L7.x,1.7,T.L7.z],...(lt?[['Long table (10 guests)',T.L8.x,1.4,T.L8.z]]:[]),['Crystal chandelier stand',-3.6,2.7,3.6]].forEach(([s,x,y,z])=>{const e=el('div','lab glass',null,s.replace(/(6 x 6 m|\(.*\)|6\.10 m)/,q=>q.length<14?q.replace(/ /g,'\u00a0'):q));labels.push({e,p:V(x,y,z)});});
 }
 const tmp=V(0,0,0);
 function placeLabels(){
