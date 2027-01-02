@@ -1276,6 +1276,9 @@ K.blobs=blobs;K.goldEnv=goldEnv;K.waxify=waxify;K.bloom=bloom;
 window.MODULES={};
 })();
 
+/* one pink family for every arrangement */
+K.FUCH=['#b25a7c','#bb6d8b','#a54f70','#c4849c','#9d4e6a'];K.MID=['#c9839c','#c1849a','#b56c87','#d3a0b1'];
+
 /* models built in Blender (models_v5.py): welded, smooth */
 K.v5=k=>{const d=t=>{const b=atob(t),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer;},[p,i]=ASSET_V5[k],P=Float32Array.from(new Int16Array(d(p)),v=>v/10000);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setIndex(new THREE.BufferAttribute(new Uint16Array(d(i)),1));g.computeVertexNormals();g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(P.length/3*2),2));return g;};
@@ -1427,7 +1430,7 @@ function lights(){
   [-2.9,-1.45,0,1.45,2.9].forEach(x=>S.push([x,2.75,back+1.55,1.75,.9]));[-3.1,-1.9,1.9,3.1].forEach(x=>S.push([x,.75,back+1.15,.7,.5]));[-1.9,0,1.9].forEach(x=>S.push([x,2.75,back+1.45,1.25,.8]));[-2.6,0,2.6].forEach(x=>S.push([x,2.9,back+3.1,.8,.8]));
   L.chandelierStands.forEach(([x,z])=>S.push([x,2.0,z-Math.sign(z)*.88,.95,.85]));
   L.tables.forEach(t=>{
-    if(t.type==='round'){S.push([t.x+.75,2.0,t.z+.75,1.0,.75],[t.x-.75,2.0,t.z-.75,.8,.75],[t.x,1.12,t.z,.5,.36]);}
+    if(t.type==='round')S.push([t.x,1.3,t.z,.85,.5]);
     else{const len=t.type==='family'?4.88:2.44,n=Math.round((len-1)/.8)+1;for(let i=0;i<n;i++)S.push([t.x,1.0,t.z-(len-1)/2+i*(len-1)/Math.max(1,n-1),.6,.34]);
       if(t.type==='family')[-2.05,0,2.05].forEach(d=>S.push([t.x,2.02,t.z+d,1.05,.8]));}
   });
@@ -2284,15 +2287,16 @@ K.tablesUpdate=function(camera){
   inst(merge(parts),oakMat,units.map(u=>mat4(u[0],0,u[1])));
 }
 
-/* ================= ROUND TABLE CENTRE: flared gold stand (Blender), four stemmed glass bowls, four small votives, all LED ================= */
-const STEM=[[.34,.10,.40],[-.32,.16,.37],[-.17,-.32,.32],[.20,-.31,.29]],VOT=[[.08,.33],[-.36,-.08],[.38,-.12],[-.12,.36]];
-const GL=.115,rodM=[],cupM=[],footM=[],votM=[],standM=[],tubeM=[],rimM=[],candM=[],flameM=[],holdG=[],holdR=[];
-tables.forEach((T,ti)=>{if(T.t.type!=='round')return;const X=T.t.x,Z=T.t.z,ry=ti*.7,c=Math.cos(ry),s=Math.sin(ry),at=(a,b)=>[X+a*c+b*s,Z-a*s+b*c];
-  standM.push(mat4(X,TH+.003,Z,0,ry,0));
-  STEM.forEach(([a,b,h])=>{const [x,z]=at(a,b),cup=TH+h-GL;footM.push(mat4(x,TH+.002,z));rodM.push(mat4(x,TH+.015,z,0,0,0,1,cup-TH-.025,1));cupM.push(mat4(x,cup-.045,z));
-    tubeM.push(mat4(x,cup+.004,z,0,0,0,1,GL,1));rimM.push(mat4(x,cup+.004+GL,z));
-    candM.push(mat4(x,cup+.008,z,0,0,0,3.3,.034,3.3));flameM.push(mat4(x,cup+.044,z,0,0,0,.9,.75,.9));flames.push([x,cup+.062,z]);});
-  VOT.forEach(([a,b])=>{const [x,z]=at(a,b);votM.push(mat4(x,TH+.002,z));candM.push(mat4(x,TH+.012,z,0,0,0,2.2,.026,2.2));flameM.push(mat4(x,TH+.04,z,0,0,0,.7,.5,.7));flames.push([x,TH+.055,z]);});
+/* ================= CANDLE STANDS (round) and HOLDERS (oak) ================= */
+const STAND=[[0,0,.95],[-.085,-.035,.89],[.076,-.055,.83],[.09,.046,.77],[-.018,.097,.64],[-.102,.055,.68],[-.002,-.108,.72],[.172,-.012,.60],[-.172,-.004,.57]];
+const GL=.31,GR=.036;
+const rodM=[],cupM=[],tubeM=[],rimM=[],candM=[],flameM=[],holdG=[],holdR=[];
+tables.forEach(T=>{if(T.t.type!=='round')return;
+  STAND.forEach(([sx,sz,top])=>{const x=T.t.x+sx,z=T.t.z+sz,cup=TH+top-GL;
+    rodM.push(mat4(x,TH+.01,z,0,0,0,1,cup-TH-.02,1));cupM.push(mat4(x,cup,z));
+    tubeM.push(mat4(x,cup+.004,z,0,0,0,1,GL,1));rimM.push(mat4(x,cup+.004+GL,z));if(!phone)rimM.push(mat4(x,cup+.006,z));
+    const h=.205+rr(-.012,.015),fy=cup+.012+h;
+    candM.push(mat4(x,cup+.012,z,0,0,0,1,h,1));flameM.push(mat4(x,fy+.002,z));flames.push([x,fy+.017,z]);});
 });
 holderPos.forEach(([x,z,h])=>{
   holdG.push(mat4(x,TH+.004,z,0,0,0,1,h,1));holdR.push(mat4(x,TH+.004+h,z));if(!phone)holdR.push(mat4(x,TH+.005,z));
@@ -2300,15 +2304,12 @@ holderPos.forEach(([x,z,h])=>{
 });
 const rodMat=K.glassMat(.22,.75,'#ece6da'), tubeMat=K.glassMat(.05,.6,'#d6d6d8');
 const rimB=new THREE.MeshBasicMaterial({color:0xeee2cc,transparent:true,opacity:.7,depthWrite:false});
-inst(lathe([[.0052,0],[.0048,1]],phone?4:6),rodMat,rodM,null,false,false).renderOrder=1;
-inst(lathe(phone?[[.004,0],[.012,.03],[.046,.05]]:[[.0048,-.012],[.007,.012],[.02,.034],[.047,.05]],phone?7:12),K.glassMat(.06,.55,'#d9d4cc'),cupM,null,false,false).renderOrder=1;
-inst(lathe([[.046,0],[.044,.004],[.008,.012],[.0055,.02]],phone?7:14),K.glassMat(.12,.6,'#e6dfd2'),footM,null,false,false).renderOrder=1;
-inst(lathe([[0,.004],[.028,.002],[.034,.02],[.032,.062],[.029,.062],[.03,.02],[0,.012]],phone?7:14),K.silverGlass=std({color:lin('#cdbfa6'),metalness:.7,roughness:.35,envMap:K.goldEnv,envMapIntensity:.9,emissive:lin('#c98a4a'),emissiveIntensity:.35,side:THREE.DoubleSide}),votM,null,false,false);
-inst(K.v5('stand'),K.gold,standM,null,true,false);
+inst(lathe([[.0105,0],[.0105,1]],phone?4:6),rodMat,rodM,null,false,false).renderOrder=1;
+inst(lathe(phone?[[.004,-.03],[.04,0],[.016,.02]]:[[.001,-.04],[.012,-.034],[.008,-.024],[.04,-.006],[.041,.002],[.018,.014],[.012,.02]],phone?6:8),K.glassMat(.06,.55,'#d9d4cc'),cupM,null,false,false).renderOrder=1;
 const tube=r=>{const g=new THREE.CylinderGeometry(r,r,1,phone?8:12,1,true);g.translate(0,.5,0);return g;};
-inst(tube(.049),tubeMat,tubeM,null,false,false).renderOrder=6;
+inst(tube(GR),tubeMat,tubeM,null,false,false).renderOrder=6;
 const hoop=(r,t)=>{const g=new THREE.TorusGeometry(r,t,3,phone?7:10);g.rotateX(PI/2);return g;};
-inst(hoop(.049,.0014),rimB,rimM,null,false,false);
+inst(hoop(GR,.0014),rimB,rimM,null,false,false);
 inst(tube(.032),K.glassMat(.14,.75,'#f0e4cc'),holdG,null,false,false).renderOrder=6;
 inst(hoop(.032,.0022),K.gold,holdR,null,false,false);
 inst(lathe([[.0108,0],[.0095,1],[0,.985]],phone?5:7),K.waxify(std({color:lin('#f3e6c8'),emissive:lin('#e8964a'),emissiveIntensity:.8,roughness:.6}),0,1),candM,null,false,false);
@@ -2340,22 +2341,26 @@ K.tablesStats={chairs:nChairs,chairTriFar:far.chairTri,chairTriNear:near.chairTr
 MODULES.florals_place=function(K,L){
 const {PI,TAU,V,rr,rnd,lin,phone,mat4}=K,F=K.flora,UP=V(0,1,0);
 
-/* ---------- tall round centrepiece (owner's photo, 1 Jan): ivory flower ball on a flared gold stand ---------- */
+/* ---------- round centrepiece: 0.70 m across, 0.25 m high ---------- */
 const spread=i=>(i+.5)*.754877%1, around=i=>((i+.5)*.569840%1)*TAU;
 function centre(x,z){
-  const n=phone?.42:1,big=phone?1.3:1,vv=F.vivid,C=V(x,.75+.80,z),RX=.265,RY=.21,a0=rnd()*TAU;
-  const HY=['#f3eedd','#efead2','#f6f1e4','#e9e6c8'],RO=['#f3d9cb','#f1cfc2','#f5e3d6','#eecabb'],WH=['#f8f3e8','#f4eee0'],CU=['#8d6a5e','#a17b6b','#775548','#ad8a79'];
-  F.mound(V(x,C.y-.1,z),.2,.25,.2,a0,0,null,1,{});
-  const at=(y,a,k)=>{const q=Math.sqrt(1-y*y);return [V(C.x+Math.cos(a)*q*RX*k,C.y+y*RY*k,C.z+Math.sin(a)*q*RX*k),V(Math.cos(a)*q,y*1.15+.05,Math.sin(a)*q)];};
-  const N1=30;for(let i=0;i<N1;i++){const y=1-(i+.5)/N1*1.55,[p,d]=at(y,a0+i*2.39996,.93);vv('hyd',p,d,rr(1.25,1.55),HY[i%4],.98);}
-  for(let i=0;i<11;i++){const y=.72-i*.115,[p,d]=at(y,a0+1+i*2.39996,1.07);vv('rose',p,d,rr(1.5,1.8),RO[i%4],1);}
-  for(let i=0;i<34*n;i++){const [p,d]=at(1-(i+.5)/(34*n)*1.6,a0+2+i*2.39996,1.04);vv('blossom',p,d,rr(.7,.95)*big,WH[i%2],1);}
-  /* rose-gold leaves and falling orchids below the ball */
-  for(let i=0;i<20*n;i++){const a=a0+i*2.39996,r=rr(.05,.15);vv('leaf',V(x+Math.cos(a)*r,C.y-.17-rr(0,.06),z+Math.sin(a)*r),V(Math.cos(a)*.8,-1,Math.sin(a)*.8),rr(1,1.35)*big,CU[i%4],1.5);}
-  for(let s=0;s<9;s++){const a=a0+s*TAU/9+rr(-.2,.2),l=rr(.1,.24),r0=rr(.16,.22),m=phone?2:4;for(let j=0;j<m;j++){const t=(j+1)/m;vv('blossom',V(x+Math.cos(a)*(r0+.05*t),C.y-.11-l*t,z+Math.sin(a)*(r0+.05*t)),V(Math.cos(a),-.1,Math.sin(a)),rr(.8,1.05)*big,WH[j%2],1);}
-    if(!phone)vv('leaf',V(x+Math.cos(a)*r0,C.y-.14,z+Math.sin(a)*r0),V(Math.cos(a),-.5,Math.sin(a)),.7,'#7f9a52',.9);}
-  /* one ivory rose low on the cloth */
-  {const a=a0+.8,p=V(x+Math.cos(a)*.3,.785,z+Math.sin(a)*.3);vv('rose',p,V(Math.cos(a)*.3,1,Math.sin(a)*.3),1.5,'#f5e6da',1);for(let j=0;j<3;j++)vv('leaf',V(p.x+rr(-.03,.03),.765,p.z+rr(-.03,.03)),V(rr(-.6,.6),1,rr(-.6,.6)),.7,'#7f9a52',.9);}
+  const Y=.75,a0=rnd()*TAU,n=phone?.42:1,big=phone?1.3:1,P=F.PAL;
+  F.mound(V(x,Y,z),.27,.15,.27,a0,0);                                  /* green base only */
+  /* point on the dome: a azimuth, e elevation (0 rim, 1 top) */
+  const set=(kind,a,e,s,col,out)=>{const q=Math.cos(e*PI/2),r=.265*(out||1);
+    F.put(kind,V(x+Math.cos(a)*q*r,Y+.03+Math.sin(e*PI/2)*.155,z+Math.sin(a)*q*r),V(Math.cos(a)*q,Math.sin(e*PI/2)*1.1+.35,Math.sin(a)*q).normalize(),s,col);};
+  /* focal ring of garden roses, hydrangea heads between, anthuriums standing a little proud */
+  for(let i=0;i<6;i++)set('roseHero',a0+i*TAU/6,.20+(i%2)*.16,rr(1.4,1.6),i===2?P.roseIvory[1]:P.rose[i%5],1.08);
+  for(let i=0;i<3;i++)set('roseHero',a0+.55+i*TAU/3,.66,rr(1.15,1.35),P.rose[(i*2)%5],1.02);
+  for(let i=0;i<6;i++)set('hydHero',a0+TAU/12+i*TAU/6,.14+(i%2)*.36,rr(.9,1.05),P.hyd[[0,3,1,4,2,3][i]],.96);
+  for(let i=0;i<5;i++)set('anth',a0+.25+i*TAU/5,i%2?.66:.34,rr(1,1.15),null,1.18);
+  for(let i=0;i<56*n;i++)set('blossom',around(i),.04+.92*spread(i),rr(.55,.82)*big,null,.94);
+  for(let i=0;i<20*n;i++)set('filler',around(i)+1,.12+.8*spread(i),rr(.55,.8)*big,null,.98);
+  for(let i=0;i<30*n;i++)set('leaf',around(i)+2,.05+.85*spread(i),rr(.6,.8)*big,null,.86);
+  for(let i=0;i<4;i++)F.vivid('rose',V(x+Math.cos(a0+.8+i*TAU/4)*.25,Y+.075+(i%2)*.05,z+Math.sin(a0+.8+i*TAU/4)*.25),V(Math.cos(a0+.8+i*TAU/4),.6,Math.sin(a0+.8+i*TAU/4)),1.15,K.FUCH[i],.9);
+  for(let i=0;i<18*n;i++){const a=around(i)+.6,r=rr(.2,.28);F.vivid('blossom',V(x+Math.cos(a)*r,Y+rr(.05,.16),z+Math.sin(a)*r),V(Math.cos(a),.8,Math.sin(a)),rr(.5,.7)*big,(i%2?K.FUCH:K.MID)[i%4],.9);}
+  /* foliage skirt spilling over the cloth */
+  for(let i=0;i<24*n;i++){const a=i*TAU/(24*n)+rr(-.1,.1),r=rr(.23,.27);F.put('leaf',V(x+Math.cos(a)*r,Y+rr(.012,.035),z+Math.sin(a)*r),V(Math.cos(a)*.35,1,Math.sin(a)*.35),rr(.75,.95)*big);}
 }
 
 /* ---------- end-to-end runner along Z: 0.35 m wide, up to 0.18 m high ---------- */
@@ -2376,6 +2381,8 @@ function runner(x,z,len){
     set(k%2?'anth':'hyd',.05,-.95*sd,.45,rr(.8,.95));
     set('anth',.2,.9*sd,.4,rr(.75,.9));
     for(let i=0;i<26*n2;i++)set('blossom',-1+2*spread(i),Math.sin(around(i)),.15+.8*Math.abs(Math.cos(around(i)*.5+i)),rr(.5,.68)*big);
+    for(let i=0;i<14*n2;i++){const t=-1+2*spread(i+11),sd2=Math.sin(around(i+4)),q=Math.sqrt(Math.max(0,1-t*t*.55));F.vivid('blossom',V(x+sd2*.11*q,Y+.03+(tall-.01)*q*Math.abs(Math.cos(around(i+4))),cz+t*half*.9),V(sd2,.8,t*.4),rr(.5,.7)*big,(i%2?K.FUCH:K.MID)[i%4],.9);}
+    F.vivid('rose',V(x-.075*sd,Y+tall*.8,cz+half*.28),V(-.6*sd,1,.2),1.1,K.FUCH[k%4],.9);
     for(let i=0;i<9*n2;i++)set('filler',-1+2*spread(i+3),Math.sin(around(i+5)),rr(.25,.75),rr(.45,.65)*big);
     for(let i=0;i<14*n2;i++)set('leaf',-1+2*spread(i+7),Math.sin(around(i+2)),rr(.2,.8),rr(.5,.65)*big);
     for(let i=0;i<14*n2;i++){const t=(i%7)/3-1,side=i<7*n2?1:-1;F.put('leaf',V(x+side*rr(.08,.105),Y+rr(.012,.035),cz+t*half*.9+rr(-.04,.04)),V(side*.5,1,t*.3),rr(.6,.74)*big);}
@@ -2395,7 +2402,7 @@ for(const t of L.tables){
  const dome=(x,y,z,rx,h,n,s0,s1)=>{for(let i=0;i<N(n);i++){const a=rr(0,TAU),u=Math.pow(rnd(),.8),c=Math.sqrt(1-u*u),d=V(Math.cos(a)*c,u,Math.sin(a)*c),k=rr(.85,1);
    lf(V(x+d.x*rx*k,y+d.y*h*k,z+d.z*rx*k),d.clone().add(V(0,.2,0)),rr(s0,s1));}};
  for(const t of L.tables){
-   if(t.type==='round')continue;
+   if(t.type==='round'){dome(t.x,.76,t.z,.2,.095,70,.5,.8);continue;}
    const ln=(t.type==='family'?4.88:2.44)-1.05;
    for(let i=0;i<N(ln*95);i++){const a=rr(-1.5,1.5);lf(V(t.x+Math.sin(a)*rr(.06,.15),.755+Math.cos(a)*.055,t.z+rr(-ln/2-.12,ln/2+.12)),V(Math.sin(a),.6+Math.cos(a),rr(-.4,.4)),rr(.5,.85));}
    if(t.type==='family')for(let i=0;i<N(900);i++){const g=rr(0,TAU),r=.23*rr(.35,.75),o=V(Math.cos(g),Math.sin(g),0);lf(V(t.x+o.x*r,2.83+o.y*r,t.z+rr(-3.3,3.3)),o.add(V(0,.2,0)),rr(.9,1.4));}
@@ -2430,7 +2437,7 @@ for(const [edge,other] of edges){
     const off=[[0,0],[.13,.02],[-.12,.05],[.04,.13],[-.07,.15]];
     const cluster=[];
     for(let i=0;i<k;i++){const q=c.clone().addScaledVector(tg,off[i][0]+rr(-.01,.01)).addScaledVector(n,off[i][1]);cluster.push([q.x,q.z,hs[i]]);}
-    if(c.z>L.stage.z+L.stage.d/2&&!cluster.some(q=>blocked(q[0],q[1])))spots.push({c,list:cluster});
+    if(c.z>L.stage.z+L.stage.d/2&&Math.hypot(Math.abs(c.x)-1.78,(c.z+8.95)*1.1)>.72&&!cluster.some(q=>blocked(q[0],q[1])))spots.push({c,list:cluster});
     /* 2.2 m apart near the guest entrance, 1.1 m near dance floor and stage */
     d+=(p.z<-3?.75:1.1)+1.1*Math.min(1,Math.max(0,(p.z-5)/10));
   }
@@ -2629,7 +2636,7 @@ face.position.set(0,Y+WH/2,wz+.001);face.receiveShadow=true;scene.add(face);
 const SOFA_Z=back+.98,SING_Z=back+1.62;
 {const big=phone?1.35:1,vv=F.vivid,rl=a=>pick(a);
  const LEAFC=['#66842f','#7c993c','#50702a','#90a846','#456425','#728c34','#3a5524'],DEEPL=['#3f5c28','#4d6d30','#35502a','#5d7d38'];
- const FUCH=['#d3246c','#e0397f','#c21d5e','#e8609a','#b91a57'],MID=['#e4578f','#dd6d9c','#cf4a80','#ea8db0'],PALE=['#f0b4c6','#f3c6d2','#eaa2ba','#f6d8dc'],LIME=['#cfd98e','#dbe2a6','#c0cd7c'],CREAM=['#f4e6d2','#f1dccb'];
+ const FUCH=K.FUCH,MID=K.MID,PALE=['#f0b4c6','#f3c6d2','#eaa2ba','#f6d8dc'],LIME=['#cfd98e','#dbe2a6','#c0cd7c'],CREAM=['#f4e6d2','#f1dccb'];
  F.carpet(Math.ceil(S.w/.34),Math.ceil(WH/.34),(u,v)=>[(u-.5)*(S.w-.06),Y+v*(WH-.02),wz+.012*Math.sin(u*60)*Math.sin(v*20)],1.1,()=>V(0,0,1));
  /* dense leaves in three depths: dark below, lit on top */
  const W=S.w/2-.03;
@@ -2642,7 +2649,7 @@ const SOFA_Z=back+.98,SING_Z=back+1.62;
  /* fuchsia sprays: small loose clusters, a third of the wall empty */
  const SPR=[[-3.25,.95],[-3.05,1.55],[-2.62,1.12],[-2.5,2.0],[-2.05,1.5],[-1.75,2.12],[-1.2,1.75],[-.72,2.2],[-.1,1.85],[.55,2.12],[.95,1.6],[1.35,2.0],[1.85,1.55],[2.1,2.2],[2.55,1.75],[2.75,1.18],[3.1,2.05],[3.3,1.45],[-3.35,2.2],[.2,1.42],[-1.55,1.3]];
  SPR.forEach(([x,y],j)=>{const n=N(24),dir=rr(-.6,.6);for(let i=0;i<n;i++){const t=i/n-.35,a=rnd()*TAU,r=.085*Math.sqrt(rnd());
-   vv(i%6===5?'filler':'blossom',V(x+Math.cos(a)*r*1.5+t*.3,Y+y+Math.sin(a)*r+t*dir*.35,wz+rr(.15,.22)),V(rr(-.6,.6),rr(-.2,.7),1),rr(.42,.72)*big,pick(j%4===3?MID:FUCH),1.05);}});
+   vv(i%6===5?'filler':'blossom',V(x+Math.cos(a)*r*1.5+t*.3,Y+y+Math.sin(a)*r+t*dir*.35,wz+rr(.15,.22)),V(rr(-.6,.6),rr(-.2,.7),1),rr(.42,.72)*big,pick(j%4===3?MID:FUCH),.95);}});
  /* flower bank: height h(x) is a low arch behind the sofa that swells beside it and slopes to the deck at the outer corners */
  const H=x=>{const a=Math.abs(x);return a<1.25?.93+.05*Math.cos(a*2.5):a<2.0?.98+.02*(a-1.25):Math.max(.2,1.0-(a-2.0)*.5);};
  const Zf=x=>{const a=Math.abs(x),t=Math.max(0,Math.min(1,(a-1.3)/.5));return back+.44+t*t*(3-2*t)*.86;};        /* front face of the bank */
@@ -2661,7 +2668,7 @@ const SOFA_Z=back+.98,SING_Z=back+1.62;
 }
 /* ---------- stage canopy: slim gold frame, greenery, three crystal chandeliers ---------- */
 {const rails=[],cy=Y+3.08,cz0=back+.05,cz1=back+2.26,cx=3.5,big=phone?1.35:1,vv=F.vivid,CHX=[-1.9,0,1.9],CZ=back+1.45;
- const LF=['#66842f','#7c993c','#50702a','#90a846','#456425','#5b7a2c'],PK=['#e4578f','#dd6d9c','#f0b4c6','#f3c6d2','#d3246c'];
+ const LF=['#66842f','#7c993c','#50702a','#90a846','#456425','#5b7a2c'],PK=[K.FUCH[1],K.MID[0],'#ecbac8','#f0cbd4',K.FUCH[0]];
  /* the whole frame is dark green under the leaves, so no gold can show through */
  const bar=(x0,y0,z0,x1,y1,z1,sx,sz,w,t)=>put('dark',rail(new THREE.LineCurve3(V(x0,y0,z0),V(x1,y1,z1)),V(sx,0,sz),w,t,1));
  [-cx,cx].forEach(x=>{[cz0,cz1].forEach(z=>bar(x,Y,z,x,cy,z,1,0,.045,.045));box('dark',.14,.012,.14,x,Y+.006,cz1);bar(x,cy,cz0,x,cy,cz1,1,0,.04,.04);});
@@ -2683,6 +2690,18 @@ const SOFA_Z=back+.98,SING_Z=back+1.62;
  for(let i=0;i<N(90);i++){const x=rr(-3.35,3.35);if(!clear(x)&&i%4)continue;vine(x,rr(cz0+.25,cz1-.25),rr(.25,.7));}
  for(let i=q0;i<F._Q.length;i++)F._Q[i][4]=rr(.75,1.1);
  CHX.forEach(x=>{const s=1.2,d=.2;chandelier(x,cy-.35*s-d,CZ,s,8,d);stageGlow.push([x,cy-.6,CZ+.05]);});
+}
+/* two low flower arrangements at the sides of the step (bride, 2 Jan): fixed to the front of the wooden stage */
+{const vv=F.vivid,big=phone?1.35:1,LF=['#5b7a2c','#6c8a36','#456425','#7c993c'],PALE=['#f0c3cf','#f3d2d9','#eab6c5'],WHT=['#f6efe2','#f2e6d6','#f5e3da'];
+ [-1,1].forEach(k=>{const cx=k*1.78,cz=front+.04,RX=.5,RY=.5,RZ=.36;
+  const at=(t,u,q)=>{const r=Math.sqrt(1-Math.min(.98,t*t));return [V(cx+t*RX*q,Math.sin(u)*RY*r*q+.02,cz+Math.cos(u)*RZ*r*q),V(t*.8,Math.sin(u)+.1,Math.cos(u)+.15).normalize()];};
+  const go=(n,f)=>{for(let i=0;i<n;i++){const t=-1+2*(((i+.5)*.754877)%1),u=.06+1.45*(((i+.5)*.56984)%1);f(i,t*.97,u);}};
+  go(N(420),(i,t,u)=>{const [p,d]=at(t,u,rr(.6,1.02));vv('leaf',p,d.add(V(rr(-.5,.5),rr(-.2,.5),rr(-.2,.4))),rr(.8,1.2)*big,pick(LF),rr(.6,1));});
+  go(N(30),(i,t,u)=>{const [p,d]=at(t,u,1);vv('leaf',V(cx+rr(-1,1)*(RX+.1),.03,cz+rr(.1,RZ+.1)),V(rr(-.5,.5),.8,.6),rr(.9,1.3)*big,pick(LF),.8);});
+  go(20,(i,t,u)=>{const [p,d]=at(t,u,1.0);vv('hyd',p,d,rr(1.0,1.3),pick(i%3===0?WHT:PALE),1);});
+  go(22,(i,t,u)=>{const [p,d]=at(-t,u,1.06);vv('rose',p,d,rr(1.2,1.6),pick(i%3===0?K.FUCH:i%3===1?WHT:PALE),1);});
+  go(N(120),(i,t,u)=>{const [p,d]=at(t,u,rr(1.0,1.14));vv(i%6===0?'filler':'blossom',p,d,rr(.55,.85)*big,pick(i%3===0?K.FUCH:i%3===1?K.MID:WHT),1);});
+ });
 }
 /* seating: modelled in Blender. Cream curved sofa, one matching single sofa on each side */
 {const tint=g=>{const n=g.attributes.position.count,p=g.attributes.position,c=new Float32Array(n*3);for(let i=0;i<n;i++){const y=p.getY(i),k=y<.05?.5:y<.12?.86:Math.abs(y-.345)<.012?.86:1;c[i*3]=c[i*3+1]=c[i*3+2]=k;}g.setAttribute('color',new THREE.BufferAttribute(c,3));return g;};
@@ -2841,7 +2860,7 @@ function fl(kind,p,n,s,col){Q.setFromUnitVectors(UP,n.clone().normalize());Qs.se
   s*=kind==='leaf'?.6:kind==='blossom'?.62:1;   /* mod/flora.js has bigger leaf and blossom */
   K.flora.add(kind,new THREE.Matrix4().compose(p,Q.clone(),V(s,s,s)),col||K.flora.PAL[kind][Math.floor(rnd()*K.flora.PAL[kind].length)]);}
 const pick=a=>a[Math.floor(rnd()*a.length)];
-const BLUSH=['#e3b3b8','#d99aab','#ecc7c4','#cf8798','#d98ca4'], DEEP=['#c45c88','#cf7596'], WHITE=['#f8f4ea','#f3efe0','#fbf8f1','#efe3d0'], GREENS=['#3c593c','#4d6a40','#5d7a4c','#849775','#46612f'];
+const BLUSH=['#e3b3b8','#d99aab','#ecc7c4','#cf8798','#d98ca4'], DEEP=K.FUCH.slice(0,2), WHITE=['#f8f4ea','#f3efe0','#fbf8f1','#efe3d0'], GREENS=['#3c593c','#4d6a40','#5d7a4c','#849775','#46612f'];
 const glows=[],halos=[],pools=[];
 /* LED pillar candle in a glass cylinder (10 cm glass, 7.5 cm candle), base at world p */
 const glassG=[],rimG=[],flameG=[];
@@ -2882,8 +2901,8 @@ function column(F_,a,c,h,r,nLeaf,nClu,nHyd,nAst){
   for(let i=0;i<N(nAst);i++){const t=rr(.08,.82),g=rr(-1.6,1.6);fl('filler',at(t,g,1.05),nrm(g,rr(.8,2)),rr(1,1.5)*(phone?1.3:1),pick(BLUSH.concat(DEEP)));}
   for(let i=0;i<N(r*110);i++){const g=rr(-PI,PI),k=rr(.85,1.35);fl('leaf',F_.p(a+Math.sin(g)*r*k,rr(.02,.14),c+Math.cos(g)*r*k),nrm(g,rr(.3,1.2)),rr(1.2,1.8),pick(GREENS));}
 }
-column(A,1.17,.2,1.5,.34,330,9,3,15);
-column(A,-1.17,.2,.95,.3,210,6,2,9);
+column(A,1.17,.2,2.05,.38,490,12,4,21);
+column(A,-1.17,.2,1.5,.34,330,9,3,14);
 /* candle plinth beside the small arch */
 pools.push([...A.p(0,0,.5).toArray(),2.4]);
 /* five candles in different heights between the florals of each long guest table */
@@ -3331,7 +3350,7 @@ const VIEWS=[
  ['Bride\u2019s view',[0,2.25,sz+.75],[0,.9,3],1],
  ['Dance floor',[0,3.3,9.4],[0,.9,-4],1],
  ['Family table',[fam.x-4.2,2,fam.z+3.1],[fam.x+.1,1.55,fam.z-.1],1,[fam.x+2.9,2.05,fam.z+7.7],[fam.x-.75,1.5,fam.z+.2]],
- ['Round table',[rt.x-2.15,2.15,rt.z+2.9],[rt.x,1.15,rt.z],1.1],
+ ['Round table',[rt.x-1.9,2.35,rt.z+2.5],[rt.x,.85,rt.z],1.05],
 ];
 if(lt)VIEWS.push(['Long table',[lt.x-2.4,2.6,lt.z+3.1],[lt.x,.85,lt.z],1.05]);
 const SHOWVIEW={dinner:VIEWS[0],
