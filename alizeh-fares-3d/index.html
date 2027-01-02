@@ -2886,6 +2886,8 @@ column(A,1.17,.2,1.5,.34,330,9,3,15);
 column(A,-1.17,.2,.95,.3,210,6,2,9);
 /* candle plinth beside the small arch */
 pools.push([...A.p(0,0,.5).toArray(),2.4]);
+/* five candles in different heights between the florals of each long guest table */
+for(const t of L.tables)if(t.type!=='round'&&t.type!=='family')[[0,-.8,.1],[.2,-.28,.15],[0,0,.2],[-.2,.31,.15],[0,.8,.1]].forEach(([dx,dz,h])=>candle(V(t.x+dx,.752,t.z+dz),h,.0375));
 
 /* ---------- entrance: gold arched mirror ---------- */
 const Mi=frame(-4.72,18.82,.3);   /* past the arch, on the grass beside the path, turned to arriving guests */
